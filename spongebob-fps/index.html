@@ -1,0 +1,850 @@
+<!DOCTYPE html>
+<html>
+<head>
+<meta charset="utf-8">
+<title>SpongeBob: Defend the Formula!</title>
+<style>
+  html,body{margin:0;padding:0;overflow:hidden;height:100%;background:#000;
+    font-family:"Comic Sans MS","Chalkboard SE",cursive;user-select:none;}
+  canvas{display:block;}
+  #hud{position:fixed;inset:0;pointer-events:none;z-index:10;}
+  .bar{position:absolute;width:260px;height:26px;background:rgba(0,0,0,.45);
+    border:3px solid #222;border-radius:14px;overflow:hidden;}
+  .bar .fill{height:100%;transition:width .15s;border-radius:8px;}
+  .bar .lbl{position:absolute;inset:0;text-align:center;color:#fff;font-size:15px;
+    line-height:22px;text-shadow:1px 1px 2px #000;font-weight:bold;}
+  #hpBar{left:20px;bottom:20px;}
+  #hpBar .fill{background:linear-gradient(#ffe95e,#f7c53d);width:100%;}
+  #fBar{left:20px;bottom:56px;}
+  #fBar .fill{background:linear-gradient(#7dff6e,#2fbb2f);width:100%;}
+  #topInfo{position:absolute;top:14px;left:50%;transform:translateX(-50%);
+    color:#ffe95e;font-size:22px;font-weight:bold;text-shadow:2px 2px 0 #000;text-align:center;}
+  #score{position:absolute;top:14px;right:22px;color:#fff;font-size:20px;
+    font-weight:bold;text-shadow:2px 2px 0 #000;}
+  #crosshair{position:absolute;top:50%;left:50%;transform:translate(-50%,-50%);
+    color:rgba(255,255,255,.9);font-size:22px;text-shadow:0 0 4px #000;}
+  #quote{position:absolute;left:20px;bottom:96px;max-width:420px;color:#ffb6c6;
+    font-size:17px;font-weight:bold;text-shadow:1px 1px 2px #000;opacity:0;transition:opacity .4s;}
+  #warn{position:absolute;top:64px;left:50%;transform:translateX(-50%);color:#ff5c5c;
+    font-size:20px;font-weight:bold;text-shadow:2px 2px 0 #000;opacity:0;}
+  #announce{position:absolute;top:34%;width:100%;text-align:center;opacity:0;
+    transition:opacity .5s;}
+  #announce .big{font-size:52px;font-weight:bold;color:#ffe95e;text-shadow:3px 3px 0 #b25a00,6px 6px 8px #000;}
+  #announce .sub{font-size:22px;color:#9dff8a;text-shadow:2px 2px 0 #000;margin-top:6px;}
+  #vignette{position:fixed;inset:0;pointer-events:none;z-index:9;opacity:0;
+    background:radial-gradient(ellipse at center,transparent 55%,rgba(255,0,0,.55) 100%);}
+  #overlay{position:fixed;inset:0;z-index:20;display:flex;align-items:center;justify-content:center;
+    background:radial-gradient(ellipse at center,#1e7ea8 0%,#0b3d57 100%);}
+  #panel{text-align:center;color:#fff;max-width:640px;padding:30px;}
+  #panel h1{font-size:44px;color:#ffe95e;text-shadow:3px 3px 0 #b25a00,6px 6px 10px #000;margin:0 0 6px;}
+  #panel h2{font-size:22px;color:#9dff8a;text-shadow:2px 2px 0 #000;margin:0 0 18px;}
+  #panel p{font-size:17px;line-height:1.55;text-shadow:1px 1px 2px #000;}
+  #panel .keys{display:inline-block;text-align:left;background:rgba(0,0,0,.3);
+    border-radius:12px;padding:12px 26px;font-size:16px;}
+  #playBtn{margin-top:20px;font-family:inherit;font-size:24px;font-weight:bold;padding:12px 44px;
+    border-radius:14px;border:4px solid #b25a00;background:#ffe95e;color:#7a3c00;cursor:pointer;}
+  #playBtn:hover{background:#fff27e;transform:scale(1.05);}
+</style>
+</head>
+<body>
+<div id="hud">
+  <div id="topInfo">GET READY...</div>
+  <div id="score">Score: 0</div>
+  <div id="crosshair">&#8853;</div>
+  <div class="bar" id="hpBar"><div class="fill"></div><div class="lbl">SpongeBob</div></div>
+  <div class="bar" id="fBar"><div class="fill"></div><div class="lbl">Secret Formula</div></div>
+  <div id="quote"></div>
+  <div id="warn">&#9888; PLANKTON IS STEALING THE FORMULA! &#9888;</div>
+  <div id="announce"></div>
+</div>
+<div id="vignette"></div>
+<div id="overlay">
+  <div id="panel">
+    <h1>SpongeBob: Defend the Formula!</h1>
+    <h2>The Krusty Krab is under attack!</h2>
+    <p>Plankton has cloned himself and is storming the Krusty Krab to steal the
+       <b style="color:#9dff8a">Krabby Patty Secret Formula</b>.<br>
+       Pop the Plankton clones with your bubble wand before they drain the formula!
+       Patrick's got your back. Survive <b>5 waves</b> to win.</p>
+    <div class="keys">
+      &#128433;&#65039; Mouse — look around<br>
+      <b>W A S D</b> — move &nbsp;|&nbsp; <b>SHIFT</b> — run<br>
+      <b>CLICK</b> — shoot bubbles<br>
+      &#127828; Krabby Patties heal you
+    </div><br>
+    <button id="playBtn">I'M READY!</button>
+  </div>
+</div>
+<script src="three.min.js"></script>
+<script>
+'use strict';
+window.__errors=[];
+window.addEventListener('error',e=>window.__errors.push(String(e.message)));
+
+const TEST=/(\?|&)test/.test(location.search);
+const clamp=(v,a,b)=>Math.max(a,Math.min(b,v));
+const rand=(a,b)=>a+Math.random()*(b-a);
+const UP=new THREE.Vector3(0,1,0);
+const TMP=new THREE.Vector3(), TMP2=new THREE.Vector3();
+
+/* ---------- audio ---------- */
+let AC=null;
+function tone(f0,f1,dur,type,vol){
+  try{
+    if(!AC) AC=new (window.AudioContext||window.webkitAudioContext)();
+    const o=AC.createOscillator(),g=AC.createGain();
+    o.type=type||'sine';
+    o.frequency.setValueAtTime(f0,AC.currentTime);
+    o.frequency.exponentialRampToValueAtTime(Math.max(f1,1),AC.currentTime+dur);
+    g.gain.setValueAtTime(vol||0.12,AC.currentTime);
+    g.gain.exponentialRampToValueAtTime(0.001,AC.currentTime+dur);
+    o.connect(g);g.connect(AC.destination);
+    o.start();o.stop(AC.currentTime+dur);
+  }catch(e){}
+}
+const sShoot=()=>tone(700,1300,0.07,'sine',0.06);
+const sPop  =()=>tone(1100,250,0.13,'square',0.07);
+const sHurt =()=>tone(180,70,0.28,'sawtooth',0.16);
+const sHeal =()=>tone(500,900,0.2,'triangle',0.12);
+const sSteal=()=>tone(90,70,0.15,'square',0.05);
+function sWave(){tone(392,392,0.12,'square',0.1);
+  setTimeout(()=>tone(523,523,0.12,'square',0.1),140);
+  setTimeout(()=>tone(659,659,0.22,'square',0.1),280);}
+
+/* ---------- textures ---------- */
+function canvasTex(w,h,draw,rx,ry){
+  const c=document.createElement('canvas');c.width=w;c.height=h;
+  draw(c.getContext('2d'),w,h);
+  const t=new THREE.CanvasTexture(c);
+  t.wrapS=t.wrapT=THREE.RepeatWrapping;t.repeat.set(rx||1,ry||1);
+  return t;
+}
+const floorTex=canvasTex(256,256,(g,w,h)=>{
+  g.fillStyle='#a9713a';g.fillRect(0,0,w,h);
+  for(let y=0;y<h;y+=32){
+    g.fillStyle='#8a5a2c';g.fillRect(0,y,w,3);
+    g.fillStyle='rgba(0,0,0,0.08)';
+    for(let i=0;i<6;i++)g.fillRect(rand(0,w),y+4,rand(10,60),2);
+    g.fillStyle='#7a4c22';g.fillRect(rand(0,w),y+3,4,29);
+  }
+},8,7);
+function textTex(lines,bg,fg,w,h,size){
+  return canvasTex(w,h,(g)=>{
+    g.fillStyle=bg;g.fillRect(0,0,w,h);
+    g.strokeStyle='#5a3010';g.lineWidth=10;g.strokeRect(0,0,w,h);
+    g.fillStyle=fg;g.textAlign='center';g.textBaseline='middle';
+    g.font='bold '+size+'px "Comic Sans MS", cursive';
+    const lh=size*1.35, y0=h/2-(lines.length-1)*lh/2;
+    lines.forEach((ln,i)=>g.fillText(ln,w/2,y0+i*lh));
+  });
+}
+
+/* ---------- scene ---------- */
+const scene=new THREE.Scene();
+scene.background=new THREE.Color(0x14526e);
+scene.fog=new THREE.Fog(0x14526e,30,70);
+const camera=new THREE.PerspectiveCamera(75,innerWidth/innerHeight,0.1,120);
+scene.add(camera);
+const renderer=new THREE.WebGLRenderer({antialias:true});
+renderer.setSize(innerWidth,innerHeight);
+renderer.setPixelRatio(Math.min(devicePixelRatio,2));
+renderer.shadowMap.enabled=true;
+renderer.shadowMap.type=THREE.PCFSoftShadowMap;
+document.body.appendChild(renderer.domElement);
+addEventListener('resize',()=>{
+  camera.aspect=innerWidth/innerHeight;camera.updateProjectionMatrix();
+  renderer.setSize(innerWidth,innerHeight);
+});
+
+scene.add(new THREE.AmbientLight(0xffffff,0.55));
+const hemi=new THREE.HemisphereLight(0xbfe8ff,0x6a4a2a,0.35);scene.add(hemi);
+const sun=new THREE.DirectionalLight(0xfff2d0,0.8);
+sun.position.set(6,14,4);sun.castShadow=true;
+sun.shadow.mapSize.set(1024,1024);
+sun.shadow.camera.left=-20;sun.shadow.camera.right=20;
+sun.shadow.camera.top=20;sun.shadow.camera.bottom=-20;
+scene.add(sun);
+
+/* ---------- materials ---------- */
+const M={
+  wood:new THREE.MeshLambertMaterial({color:0x8a5a2c}),
+  woodDark:new THREE.MeshLambertMaterial({color:0x5f3d1c}),
+  wall:new THREE.MeshLambertMaterial({color:0xc9975a}),
+  counter:new THREE.MeshLambertMaterial({color:0x7a4c22}),
+  metal:new THREE.MeshPhongMaterial({color:0xb8bec4,shininess:60}),
+  glassBlue:new THREE.MeshPhongMaterial({color:0x2c8fb0,emissive:0x0c4a60,shininess:90}),
+  yellow:new THREE.MeshLambertMaterial({color:0xffe135}),
+  white:new THREE.MeshLambertMaterial({color:0xf5f5f0}),
+  red:new THREE.MeshLambertMaterial({color:0xcc2222}),
+  pink:new THREE.MeshLambertMaterial({color:0xff9aa8}),
+  shorts:new THREE.MeshLambertMaterial({color:0x9adf5a}),
+  plankton:new THREE.MeshLambertMaterial({color:0x3a8a22}),
+  planktonElite:new THREE.MeshLambertMaterial({color:0x256312}),
+  pupilRed:new THREE.MeshLambertMaterial({color:0xcc2200}),
+  black:new THREE.MeshLambertMaterial({color:0x111111}),
+  bubble:new THREE.MeshPhongMaterial({color:0xaddcff,transparent:true,opacity:0.6,shininess:120,emissive:0x224a66}),
+  star:new THREE.MeshLambertMaterial({color:0xffd24a,emissive:0x6b4c00}),
+  formula:new THREE.MeshPhongMaterial({color:0x55dd55,transparent:true,opacity:0.85,emissive:0x1a5c1a,shininess:100}),
+  cork:new THREE.MeshLambertMaterial({color:0x9a6a3a}),
+  bun:new THREE.MeshLambertMaterial({color:0xe0a050}),
+  patty:new THREE.MeshLambertMaterial({color:0x7a4020}),
+  lettuce:new THREE.MeshLambertMaterial({color:0x6acc44}),
+};
+
+/* ---------- room: the Krusty Krab ---------- */
+/* bounds: x in [-16,16], z in [-12,14]; kitchen at back (-z), doors at front (+z) */
+const boxColliders=[
+  {x:0,z:-5.5,hx:5.2,hz:0.8},     // order counter
+  {x:-4,z:-10.3,hx:1.4,hz:0.7},   // grill
+  {x:4,z:-10.3,hx:1.4,hz:0.7},    // prep table
+];
+const circleColliders=[{x:0,z:-9,r:0.8}]; // formula pedestal
+
+function box(w,h,d,mat,x,y,z,shadow){
+  const m=new THREE.Mesh(new THREE.BoxGeometry(w,h,d),mat);
+  m.position.set(x,y,z);
+  if(shadow){m.castShadow=true;m.receiveShadow=true;}
+  scene.add(m);return m;
+}
+(function buildRoom(){
+  const floor=new THREE.Mesh(new THREE.PlaneGeometry(32.4,26.8),
+    new THREE.MeshLambertMaterial({map:floorTex}));
+  floor.rotation.x=-Math.PI/2;floor.position.set(0,0,1);floor.receiveShadow=true;
+  scene.add(floor);
+  const ceil=new THREE.Mesh(new THREE.PlaneGeometry(32.4,26.8),M.woodDark);
+  ceil.rotation.x=Math.PI/2;ceil.position.set(0,7,1);scene.add(ceil);
+
+  box(32.4,7,0.4,M.wall,0,3.5,-12.2);            // back wall
+  box(14.4,7,0.4,M.wall,-8.8,3.5,14.2);          // front-left
+  box(14.4,7,0.4,M.wall,8.8,3.5,14.2);           // front-right
+  box(3.6,2.6,0.4,M.wall,0,5.7,14.2);            // lintel above doors
+  box(0.4,7,26.8,M.wall,-16.2,3.5,1);            // left wall
+  box(0.4,7,26.8,M.wall,16.2,3.5,1);             // right wall
+
+  // wooden beams
+  [-15.7,15.7].forEach(x=>[-11.5,-5,1.5,8,13.5].forEach(z=>box(0.35,7,0.35,M.woodDark,x,3.5,z)));
+  [-15,-7.5,0,7.5,15].forEach(x=>box(0.35,7,0.35,M.woodDark,x,3.5,-11.8));
+
+  // double doors, slightly ajar
+  [[-0.85,0.35],[0.85,-0.35]].forEach(([x,ry])=>{
+    const d=box(1.5,4.4,0.14,M.woodDark,x,2.2,13.9,true);
+    d.rotation.y=ry;
+    const win=new THREE.Mesh(new THREE.CircleGeometry(0.35,20),M.glassBlue);
+    win.position.set(0,0.9,0.08);d.add(win);
+  });
+
+  // portholes on side walls
+  [-1,1].forEach(side=>[-6,1,8].forEach(z=>{
+    const ring=new THREE.Mesh(new THREE.TorusGeometry(0.95,0.14,10,24),M.woodDark);
+    ring.position.set(side*15.9,3.4,z);ring.rotation.y=Math.PI/2;scene.add(ring);
+    const glass=new THREE.Mesh(new THREE.CircleGeometry(0.95,24),M.glassBlue);
+    glass.position.set(side*15.85,3.4,z);
+    glass.rotation.y=side>0?-Math.PI/2:Math.PI/2;scene.add(glass);
+  }));
+
+  // life preserver rings
+  [-1,1].forEach(side=>{
+    const ring=new THREE.Mesh(new THREE.TorusGeometry(0.6,0.16,10,24),M.white);
+    ring.position.set(side*15.8,3.4,-2.5);ring.rotation.y=Math.PI/2;scene.add(ring);
+    for(let i=0;i<4;i++){
+      const st=new THREE.Mesh(new THREE.BoxGeometry(0.2,0.36,0.36),M.red);
+      const a=i*Math.PI/2+Math.PI/4;
+      st.position.set(side*15.8,3.4+Math.sin(a)*0.6,-2.5+Math.cos(a)*0.6);
+      scene.add(st);
+    }
+  });
+
+  // ship's wheel over the doors
+  const wheel=new THREE.Group();
+  wheel.add(new THREE.Mesh(new THREE.TorusGeometry(0.8,0.09,10,24),M.woodDark));
+  for(let i=0;i<4;i++){
+    const sp=new THREE.Mesh(new THREE.CylinderGeometry(0.05,0.05,2.1,8),M.woodDark);
+    sp.rotation.z=i*Math.PI/4;wheel.add(sp);
+  }
+  wheel.position.set(0,5.6,13.85);scene.add(wheel);
+
+  // order counter + boat trim
+  box(10.4,1.15,1.5,M.counter,0,0.58,-5.5,true);
+  box(10.8,0.12,1.8,M.wood,0,1.2,-5.5,true);
+  box(10.4,0.5,0.15,M.red,0,0.9,-4.68);
+
+  // kitchen: grill + prep table
+  const grill=box(2.8,1.05,1.3,new THREE.MeshLambertMaterial({color:0x3c3c44}),-4,0.53,-10.3,true);
+  box(2.6,0.06,1.1,M.metal,-4,1.09,-10.3);
+  box(2.8,1.0,1.3,M.metal,4,0.5,-10.3,true);
+
+  // signs
+  const sign=new THREE.Mesh(new THREE.PlaneGeometry(7,1.5),
+    new THREE.MeshBasicMaterial({map:textTex(['THE KRUSTY KRAB'],'#c03a2b','#ffe95e',512,110,60)}));
+  sign.position.set(0,5.4,-11.95);scene.add(sign);
+  const menu=new THREE.Mesh(new THREE.PlaneGeometry(3,2),
+    new THREE.MeshBasicMaterial({map:textTex(['GALLEY GRUB','Krabby Patty  $2.99','Kelp Fries    $1.49','Kelp Shake    $0.99'],'#f0e6c8','#5a3010',384,256,30)}));
+  menu.position.set(-5.5,4.2,-11.95);scene.add(menu);
+  const menu2=new THREE.Mesh(new THREE.PlaneGeometry(3,2),
+    new THREE.MeshBasicMaterial({map:textTex(['EMPLOYEE OF','THE MONTH:','SpongeBob','(x 374)'],'#f0e6c8','#5a3010',384,256,32)}));
+  menu2.position.set(5.5,4.2,-11.95);scene.add(menu2);
+
+  // hanging lamps
+  [[-6,1],[6,1],[0,7]].forEach(([x,z])=>{
+    box(0.06,1.2,0.06,M.black,x,6.4,z);
+    const shade=new THREE.Mesh(new THREE.ConeGeometry(0.55,0.5,16,1,true),
+      new THREE.MeshLambertMaterial({color:0x2a6a4a,side:THREE.DoubleSide}));
+    shade.position.set(x,5.8,z);scene.add(shade);
+    const bulb=new THREE.Mesh(new THREE.SphereGeometry(0.12,8,8),
+      new THREE.MeshBasicMaterial({color:0xfff2c0}));
+    bulb.position.set(x,5.65,z);scene.add(bulb);
+    const pl=new THREE.PointLight(0xffe8b0,0.35,14);pl.position.set(x,5.5,z);scene.add(pl);
+  });
+
+  // barrel tables + stools
+  [[-8,3],[8,3],[-5,8.5],[5,8.5]].forEach(([x,z])=>{
+    const barrel=new THREE.Mesh(new THREE.CylinderGeometry(0.55,0.55,1.0,14),M.wood);
+    barrel.position.set(x,0.5,z);barrel.castShadow=true;scene.add(barrel);
+    [0.25,0.75].forEach(y=>{
+      const hoop=new THREE.Mesh(new THREE.TorusGeometry(0.56,0.03,6,18),M.woodDark);
+      hoop.position.set(x,y,z);hoop.rotation.x=Math.PI/2;scene.add(hoop);
+    });
+    const top=new THREE.Mesh(new THREE.CylinderGeometry(0.8,0.8,0.08,16),M.woodDark);
+    top.position.set(x,1.05,z);top.castShadow=true;scene.add(top);
+    circleColliders.push({x,z,r:0.85});
+    for(let i=0;i<3;i++){
+      const a=i*Math.PI*2/3+x;
+      const sx=x+Math.cos(a)*1.45, sz=z+Math.sin(a)*1.45;
+      const st=new THREE.Mesh(new THREE.CylinderGeometry(0.24,0.28,0.55,10),M.wood);
+      st.position.set(sx,0.28,sz);st.castShadow=true;scene.add(st);
+      circleColliders.push({x:sx,z:sz,r:0.3});
+    }
+  });
+})();
+
+/* ---------- the secret formula ---------- */
+const pedestal=new THREE.Mesh(new THREE.CylinderGeometry(0.5,0.62,1.1,14),M.metal);
+pedestal.position.set(0,0.55,-9);pedestal.castShadow=true;scene.add(pedestal);
+const bottle=new THREE.Group();
+const bBody=new THREE.Mesh(new THREE.CylinderGeometry(0.17,0.17,0.45,12),M.formula);
+bBody.position.y=0.23;bottle.add(bBody);
+const bNeck=new THREE.Mesh(new THREE.CylinderGeometry(0.06,0.09,0.18,10),M.formula);
+bNeck.position.y=0.53;bottle.add(bNeck);
+const bCork=new THREE.Mesh(new THREE.ConeGeometry(0.07,0.14,10),M.cork);
+bCork.position.y=0.68;bottle.add(bCork);
+const bLabel=new THREE.Mesh(new THREE.PlaneGeometry(0.26,0.2),
+  new THREE.MeshBasicMaterial({map:textTex(['SECRET','FORMULA'],'#f5eed8','#a02020',128,96,22)}));
+bLabel.position.set(0,0.23,0.18);bottle.add(bLabel);
+bottle.position.set(0,1.1,-9);scene.add(bottle);
+const fLight=new THREE.PointLight(0x66ff66,0.9,7);
+fLight.position.set(0,1.8,-9);scene.add(fLight);
+const PEDESTAL=new THREE.Vector3(0,0,-9);
+
+/* ---------- SpongeBob's first-person arms + bubble wand ---------- */
+const hands=new THREE.Group();
+function addHand(sideX,len){
+  const arm=new THREE.Mesh(new THREE.BoxGeometry(0.09,0.09,len),M.yellow);
+  arm.position.set(sideX,-0.32,-0.3-len/2);hands.add(arm);
+  const sleeve=new THREE.Mesh(new THREE.BoxGeometry(0.13,0.13,0.12),M.white);
+  sleeve.position.set(sideX,-0.32,-0.3);hands.add(sleeve);
+  const hand=new THREE.Mesh(new THREE.SphereGeometry(0.075,10,10),M.yellow);
+  hand.position.set(sideX,-0.32,-0.32-len);hands.add(hand);
+  return hand;
+}
+addHand(-0.34,0.34);
+addHand(0.33,0.42);
+const stick=new THREE.Mesh(new THREE.CylinderGeometry(0.018,0.018,0.42,8),M.wood);
+stick.rotation.x=Math.PI/2;stick.position.set(0.33,-0.28,-0.95);hands.add(stick);
+const wandRing=new THREE.Mesh(new THREE.TorusGeometry(0.09,0.02,8,20),new THREE.MeshPhongMaterial({color:0x4488cc,shininess:80}));
+wandRing.position.set(0.33,-0.28,-1.17);hands.add(wandRing);
+hands.scale.setScalar(0.55);
+hands.position.set(0.1,-0.12,-0.15);
+camera.add(hands);
+
+/* ---------- Patrick ---------- */
+function makePatrick(){
+  const g=new THREE.Group();
+  const body=new THREE.Mesh(new THREE.CylinderGeometry(0.16,0.62,1.5,14),M.pink);
+  body.position.y=1.05;body.castShadow=true;g.add(body);
+  const shorts=new THREE.Mesh(new THREE.CylinderGeometry(0.58,0.63,0.42,14),M.shorts);
+  shorts.position.y=0.48;g.add(shorts);
+  [-0.13,0.13].forEach(x=>{
+    const eye=new THREE.Mesh(new THREE.SphereGeometry(0.09,10,10),M.white);
+    eye.position.set(x,1.55,0.22);g.add(eye);
+    const pup=new THREE.Mesh(new THREE.SphereGeometry(0.035,8,8),M.black);
+    pup.position.set(x,1.55,0.3);g.add(pup);
+  });
+  const mouth=new THREE.Mesh(new THREE.TorusGeometry(0.09,0.02,6,12,Math.PI),M.black);
+  mouth.position.set(0,1.3,0.26);mouth.rotation.z=Math.PI;g.add(mouth);
+  [-1,1].forEach(s=>{
+    const arm=new THREE.Mesh(new THREE.CylinderGeometry(0.07,0.09,0.7,8),M.pink);
+    arm.position.set(s*0.5,1.05,0);arm.rotation.z=s*1.1;g.add(arm);
+  });
+  return g;
+}
+const patrick=makePatrick();
+patrick.position.set(1.8,0,11.5);
+scene.add(patrick);
+const patrickState={shootCd:2,sayCd:0};
+
+/* ---------- Plankton clones ---------- */
+function makePlankton(elite){
+  const g=new THREE.Group();
+  const mat=elite?M.planktonElite:M.plankton;
+  const body=new THREE.Mesh(new THREE.SphereGeometry(0.3,12,12),mat);
+  body.scale.set(0.62,1.05,0.72);body.position.y=0.32;body.castShadow=true;g.add(body);
+  const eye=new THREE.Mesh(new THREE.SphereGeometry(0.11,10,10),M.white);
+  eye.position.set(0,0.5,0.13);g.add(eye);
+  const iris=new THREE.Mesh(new THREE.SphereGeometry(0.055,8,8),M.pupilRed);
+  iris.position.set(0,0.5,0.21);g.add(iris);
+  const pup=new THREE.Mesh(new THREE.SphereGeometry(0.022,6,6),M.black);
+  pup.position.set(0,0.5,0.26);g.add(pup);
+  [-1,1].forEach(s=>{
+    const ant=new THREE.Mesh(new THREE.CylinderGeometry(0.012,0.012,0.34,6),mat);
+    ant.position.set(s*0.06,0.75,0);ant.rotation.z=s*0.35;g.add(ant);
+    const arm=new THREE.Mesh(new THREE.CylinderGeometry(0.02,0.02,0.26,6),mat);
+    arm.position.set(s*0.2,0.32,0);arm.rotation.z=s*1.2;g.add(arm);
+  });
+  if(elite)g.scale.setScalar(1.8);
+  return g;
+}
+const SPAWNS=[new THREE.Vector3(0,0,13.2),new THREE.Vector3(-15.2,0,1),new THREE.Vector3(15.2,0,1)];
+
+/* ---------- projectiles / pickups geometry ---------- */
+const bubbleGeo=new THREE.SphereGeometry(0.16,10,10);
+const starShape=new THREE.Shape();
+for(let i=0;i<10;i++){
+  const a=i/10*Math.PI*2-Math.PI/2,r=i%2?0.45:1;
+  const x=Math.cos(a)*r,y=Math.sin(a)*r;
+  i?starShape.lineTo(x,y):starShape.moveTo(x,y);
+}
+const starGeo=new THREE.ExtrudeGeometry(starShape,{depth:0.3,bevelEnabled:false});
+starGeo.scale(0.22,0.22,0.22);starGeo.center();
+function makePatty(){
+  const g=new THREE.Group();
+  const b1=new THREE.Mesh(new THREE.CylinderGeometry(0.19,0.19,0.07,12),M.bun);b1.position.y=0.04;g.add(b1);
+  const p=new THREE.Mesh(new THREE.CylinderGeometry(0.2,0.2,0.05,12),M.patty);p.position.y=0.1;g.add(p);
+  const l=new THREE.Mesh(new THREE.CylinderGeometry(0.21,0.21,0.02,12),M.lettuce);l.position.y=0.14;g.add(l);
+  const b2=new THREE.Mesh(new THREE.SphereGeometry(0.19,12,8));b2.material=M.bun;
+  b2.scale.set(1,0.55,1);b2.position.y=0.17;g.add(b2);
+  return g;
+}
+
+/* ---------- game state ---------- */
+const player={pos:new THREE.Vector3(0,0,10),hp:100,radius:0.45};
+const EYE=1.7;
+let yaw=Math.PI,pitch=0;   // yaw=PI so default -Z...
+yaw=0;                      // yaw 0 => facing -z (toward the counter)
+let started=false,paused=false,over=false,locked=false;
+let score=0,wave=0,formulaHP=100;
+const MAXWAVE=5;
+let waveActive=false,spawnQueue=0,eliteQueue=0,spawnTimer=0,intermission=2.5;
+let shootCd=0,recoil=0,mouseDown=false,walkPhase=0,t=0;
+let pattyTimer=10;
+const enemies=[],bubbles=[],stars=[],particles=[],patties=[];
+const keys={};
+
+/* ---------- input ---------- */
+addEventListener('keydown',e=>{keys[e.code]=true;});
+addEventListener('keyup',e=>{keys[e.code]=false;});
+addEventListener('contextmenu',e=>e.preventDefault());
+addEventListener('mousedown',()=>{mouseDown=true;});
+addEventListener('mouseup',()=>{mouseDown=false;});
+document.addEventListener('mousemove',e=>{
+  if(!locked)return;
+  yaw-=e.movementX*0.0022;
+  pitch=clamp(pitch-e.movementY*0.0022,-1.45,1.45);
+});
+document.addEventListener('pointerlockchange',()=>{
+  locked=document.pointerLockElement===document.body;
+  if(started&&!over&&!TEST){
+    if(!locked){paused=true;showOverlay('paused');}
+  }
+});
+
+/* ---------- overlay / HUD ---------- */
+const $=id=>document.getElementById(id);
+const overlay=$('overlay'),panel=$('panel');
+function showOverlay(kind,extra){
+  overlay.style.display='flex';
+  if(kind==='paused'){
+    panel.innerHTML='<h1>PAUSED</h1><p>Taking a break, huh?</p><button id="playBtn">BACK TO WORK!</button>';
+  }else if(kind==='win'){
+    panel.innerHTML='<h1 style="color:#9dff8a">VICTORY!</h1><h2>The formula is safe!</h2>'+
+      '<p>Plankton slinks back to the Chum Bucket, defeated.<br>Mr. Krabs sheds a single money-shaped tear.</p>'+
+      '<p style="font-size:24px;color:#ffe95e">Final Score: '+score+'</p>'+
+      '<button id="playBtn" onclick="location.reload()">PLAY AGAIN</button>';
+  }else if(kind==='lose'){
+    panel.innerHTML='<h1 style="color:#ff6a6a">GAME OVER</h1><h2>'+extra+'</h2>'+
+      '<p style="font-size:24px;color:#ffe95e">Score: '+score+'</p>'+
+      '<button id="playBtn" onclick="location.reload()">TRY AGAIN</button>';
+  }
+  const btn=$('playBtn');
+  if(btn&&(kind==='paused'))btn.onclick=resume;
+}
+function hideOverlay(){overlay.style.display='none';}
+function resume(){paused=false;hideOverlay();if(!TEST)document.body.requestPointerLock();}
+
+let annTimer=null;
+function announce(txt,sub){
+  const el=$('announce');
+  el.innerHTML='<div class="big">'+txt+'</div>'+(sub?'<div class="sub">'+sub+'</div>':'');
+  el.style.opacity=1;
+  clearTimeout(annTimer);annTimer=setTimeout(()=>el.style.opacity=0,2400);
+}
+let quoteTimer=null;
+function say(who,txt,color){
+  const el=$('quote');
+  el.style.color=color||'#ffb6c6';
+  el.textContent=who+': "'+txt+'"';
+  el.style.opacity=1;
+  clearTimeout(quoteTimer);quoteTimer=setTimeout(()=>el.style.opacity=0,3200);
+}
+const PATRICK_LINES=['Take that, Plankton!','Is mayonnaise an instrument?',"I'm ready! I'm ready!",'FINLAND!','Firmly grasp it!','Leedle leedle leedle lee!','The inner machinations of my mind are an enigma.'];
+const PLANKTON_TAUNTS=['The formula shall be MINE!','MINIONS! ATTACK!','I went to college!','Curse you, SpongeBob!','This is my moment of triumph!'];
+function flash(color,op){
+  const v=$('vignette');
+  v.style.background='radial-gradient(ellipse at center,transparent 55%,'+color+' 100%)';
+  v.style.opacity=op;
+  setTimeout(()=>v.style.opacity=0,180);
+}
+function updateHUD(){
+  $('hpBar').querySelector('.fill').style.width=Math.max(0,player.hp)+'%';
+  $('fBar').querySelector('.fill').style.width=Math.max(0,formulaHP)+'%';
+  $('score').textContent='Score: '+score;
+  const stealing=enemies.some(e=>e.stealing);
+  $('warn').style.opacity=stealing?1:0;
+  if(!waveActive&&!over)$('topInfo').textContent=wave>=MAXWAVE?'':'GET READY... Wave '+(wave+1)+' incoming!';
+  else $('topInfo').textContent='Wave '+wave+' / '+MAXWAVE+'   •   Plankton clones left: '+(enemies.length+spawnQueue);
+}
+
+/* ---------- combat ---------- */
+function shoot(){
+  shootCd=0.18;recoil=0.14;sShoot();
+  wandRing.getWorldPosition(TMP);
+  const dir=new THREE.Vector3(0,0,-1).applyQuaternion(camera.quaternion);
+  dir.x+=rand(-0.01,0.01);dir.y+=rand(-0.01,0.01);dir.normalize();
+  const m=new THREE.Mesh(bubbleGeo,M.bubble);
+  m.position.copy(TMP);scene.add(m);
+  bubbles.push({mesh:m,vel:dir.multiplyScalar(28),life:1.4});
+}
+function popFX(pos,big){
+  for(let i=0;i<(big?8:5);i++){
+    const p=new THREE.Mesh(bubbleGeo,M.bubble.clone());
+    p.material.opacity=0.5;
+    p.scale.setScalar(rand(0.3,0.7)*(big?1.6:1));
+    p.position.copy(pos);
+    scene.add(p);
+    particles.push({mesh:p,vel:new THREE.Vector3(rand(-2,2),rand(1,4),rand(-2,2)),life:0.6});
+  }
+}
+function damageEnemy(e,dmg,byPatrick){
+  e.hp-=dmg;e.flinch=0.15;
+  if(e.hp<=0){
+    popFX(e.mesh.position.clone().setY(e.elite?0.9:0.4),e.elite);
+    sPop();
+    scene.remove(e.mesh);
+    enemies.splice(enemies.indexOf(e),1);
+    score+=e.elite?30:10;
+    if(byPatrick&&patrickState.sayCd<=0&&Math.random()<0.4){
+      say('Patrick',PATRICK_LINES[Math.floor(Math.random()*PATRICK_LINES.length)]);
+      patrickState.sayCd=6;
+    }
+  }
+}
+function hurtPlayer(dmg){
+  player.hp-=dmg;sHurt();flash('rgba(255,0,0,.55)',0.7);
+  if(player.hp<=0){lose('SpongeBob got fried! (Not the good kind of fry cook.)');}
+}
+function lose(msg){
+  if(over)return;over=true;
+  if(document.pointerLockElement)document.exitPointerLock();
+  showOverlay('lose',msg);
+}
+function win(){
+  if(over)return;over=true;score+=100;
+  if(document.pointerLockElement)document.exitPointerLock();
+  say('Patrick','We did it! ...What did we do?');
+  showOverlay('win');
+}
+
+/* ---------- waves ---------- */
+function startWave(){
+  wave++;waveActive=true;
+  spawnQueue=4+wave*3;
+  eliteQueue=Math.max(0,wave-2);
+  spawnTimer=0.5;
+  sWave();
+  announce('WAVE '+wave,'Plankton: "'+PLANKTON_TAUNTS[Math.floor(Math.random()*PLANKTON_TAUNTS.length)]+'"');
+  if(wave===1)say('Patrick',"I'm ready! I'm ready! I'm ready!");
+}
+function spawnEnemy(){
+  const elite=eliteQueue>0&&(Math.random()<0.3||spawnQueue<=eliteQueue);
+  if(elite)eliteQueue--;
+  const g=makePlankton(elite);
+  const sp=SPAWNS[Math.floor(Math.random()*SPAWNS.length)];
+  g.position.set(sp.x+rand(-0.5,0.5),0,sp.z+rand(-0.5,0.5));
+  g.scale.multiplyScalar(0.01);
+  scene.add(g);
+  enemies.push({
+    mesh:g,elite,hp:elite?3:1,
+    speed:(elite?2.6:3.4)+wave*0.15,
+    radius:elite?0.62:0.34,
+    hitR:elite?0.95:0.55,
+    mode:Math.random()<0.25?'hunt':'formula',
+    side:Math.random()<0.5?-1:1,
+    biteCd:0,stealCd:0,flinch:0,grow:0.35,
+    phase:rand(0,6.28),stealing:false
+  });
+}
+
+/* ---------- collision helpers ---------- */
+function collideWorld(p,r){
+  p.x=clamp(p.x,-15.7+r,15.7-r);
+  p.z=clamp(p.z,-11.7+r,13.7-r);
+  for(const b of boxColliders){
+    const dx=p.x-b.x,dz=p.z-b.z;
+    if(Math.abs(dx)<b.hx+r&&Math.abs(dz)<b.hz+r){
+      const ox=b.hx+r-Math.abs(dx),oz=b.hz+r-Math.abs(dz);
+      if(ox<oz)p.x=b.x+Math.sign(dx||0.01)*(b.hx+r);
+      else p.z=b.z+Math.sign(dz||0.01)*(b.hz+r);
+    }
+  }
+  for(const c of circleColliders){
+    const dx=p.x-c.x,dz=p.z-c.z,d=Math.hypot(dx,dz);
+    if(d<c.r+r&&d>0.001){p.x=c.x+dx/d*(c.r+r);p.z=c.z+dz/d*(c.r+r);}
+  }
+}
+
+/* ---------- update ---------- */
+function update(dt){
+  t+=dt;
+  /* player movement */
+  const fwd=TMP.set(-Math.sin(yaw),0,-Math.cos(yaw));
+  const right=TMP2.set(Math.cos(yaw),0,-Math.sin(yaw));
+  let mx=(keys.KeyD?1:0)-(keys.KeyA?1:0);
+  let mz=(keys.KeyW?1:0)-(keys.KeyS?1:0);
+  const moving=mx||mz;
+  if(moving){
+    const sp=(keys.ShiftLeft||keys.ShiftRight)?12:7.5;
+    const dir=new THREE.Vector3().addScaledVector(fwd,mz).addScaledVector(right,mx).normalize();
+    player.pos.addScaledVector(dir,sp*dt);
+    walkPhase+=dt*(sp>8?13:9);
+  }
+  collideWorld(player.pos,player.radius);
+  const bobY=moving?Math.sin(walkPhase)*0.045:0;
+  camera.position.set(player.pos.x,EYE+bobY,player.pos.z);
+  camera.rotation.order='YXZ';
+  camera.rotation.y=yaw;camera.rotation.x=pitch;
+  recoil=Math.max(0,recoil-dt*0.8);
+  hands.position.z=-0.15+recoil;
+  hands.position.y=-0.12+(moving?Math.sin(walkPhase)*0.015:0);
+
+  /* shooting */
+  shootCd-=dt;
+  if(mouseDown&&shootCd<=0&&(locked||TEST))shoot();
+
+  /* bubbles */
+  for(let i=bubbles.length-1;i>=0;i--){
+    const b=bubbles[i];
+    b.vel.y+=0.5*dt;
+    b.mesh.position.addScaledVector(b.vel,dt);
+    b.life-=dt;
+    let hit=false;
+    for(const e of enemies){
+      TMP.copy(e.mesh.position);TMP.y+=e.elite?0.6:0.35;
+      if(b.mesh.position.distanceTo(TMP)<e.hitR){damageEnemy(e,1,false);hit=true;break;}
+    }
+    if(hit||b.life<=0){scene.remove(b.mesh);bubbles.splice(i,1);}
+  }
+  /* patrick's stars */
+  for(let i=stars.length-1;i>=0;i--){
+    const s=stars[i];
+    s.mesh.position.addScaledVector(s.vel,dt);
+    s.mesh.rotation.z+=10*dt;
+    s.life-=dt;
+    let hit=false;
+    for(const e of enemies){
+      TMP.copy(e.mesh.position);TMP.y+=e.elite?0.6:0.35;
+      if(s.mesh.position.distanceTo(TMP)<e.hitR+0.1){damageEnemy(e,2,true);hit=true;break;}
+    }
+    if(hit||s.life<=0){scene.remove(s.mesh);stars.splice(i,1);}
+  }
+  /* particles */
+  for(let i=particles.length-1;i>=0;i--){
+    const p=particles[i];
+    p.mesh.position.addScaledVector(p.vel,dt);
+    p.life-=dt;
+    p.mesh.material.opacity=p.life;
+    if(p.life<=0){scene.remove(p.mesh);particles.splice(i,1);}
+  }
+
+  /* enemies */
+  for(let i=enemies.length-1;i>=0;i--){
+    const e=enemies[i];
+    const p=e.mesh.position;
+    if(e.grow>0){e.grow-=dt;const s=(e.elite?1.8:1)*clamp(1-e.grow/0.35,0.05,1);e.mesh.scale.setScalar(s);}
+    e.biteCd-=dt;e.flinch-=dt;
+    e.stealing=false;
+    /* pick target */
+    let target;
+    const dPlayer=p.distanceTo(player.pos);
+    if(e.mode==='hunt'&&dPlayer<14)target=player.pos;
+    else{
+      if(p.z>-4.7&&Math.abs(p.x)<6.6)target=TMP.set(e.side*8,0,-7.6);
+      else target=PEDESTAL;
+    }
+    const dTarget=Math.hypot(p.x-target.x,p.z-target.z);
+    if(target===PEDESTAL&&dTarget<1.5){
+      /* stealing! */
+      e.stealing=true;
+      formulaHP-=3.0*dt;
+      if(Math.random()<dt*2)sSteal();
+      if(formulaHP<=0){formulaHP=0;lose('Plankton stole the Krabby Patty secret formula!');}
+    }else if(e.mode==='hunt'&&dPlayer<1.15){
+      if(e.biteCd<=0){e.biteCd=0.9;hurtPlayer(e.elite?12:7);}
+    }else{
+      TMP2.set(target.x-p.x,0,target.z-p.z).normalize();
+      p.addScaledVector(TMP2,e.speed*dt);
+      collideWorld(p,e.radius);
+    }
+    /* separation so they don't stack */
+    for(let j=i+1;j<enemies.length;j++){
+      const o=enemies[j].mesh.position;
+      const dx=p.x-o.x,dz=p.z-o.z,d=Math.hypot(dx,dz),min=e.radius+enemies[j].radius;
+      if(d<min&&d>0.001){const push=(min-d)/2;p.x+=dx/d*push;p.z+=dz/d*push;o.x-=dx/d*push;o.z-=dz/d*push;}
+    }
+    /* keep out of player's face */
+    const pdx=p.x-player.pos.x,pdz=p.z-player.pos.z,pd=Math.hypot(pdx,pdz);
+    if(pd<0.8&&pd>0.001){p.x=player.pos.x+pdx/pd*0.8;p.z=player.pos.z+pdz/pd*0.8;}
+    /* hop + face */
+    p.y=Math.abs(Math.sin(t*9+e.phase))*(e.stealing?0.22:0.13);
+    const face=e.stealing?bottle.position:(e.mode==='hunt'?player.pos:TMP.set(target.x,0,target.z));
+    e.mesh.lookAt(face.x,p.y,face.z);
+    if(e.flinch>0)e.mesh.scale.setScalar((e.elite?1.8:1)*0.85);
+    else if(e.grow<=0)e.mesh.scale.setScalar(e.elite?1.8:1);
+  }
+
+  /* patrick */
+  patrickState.shootCd-=dt;patrickState.sayCd-=dt;
+  const pDesired=TMP.copy(player.pos)
+    .addScaledVector(new THREE.Vector3(Math.cos(yaw),0,-Math.sin(yaw)),1.9)
+    .addScaledVector(new THREE.Vector3(-Math.sin(yaw),0,-Math.cos(yaw)),-1.4);
+  const pd2=patrick.position.distanceTo(pDesired);
+  if(pd2>0.25){
+    TMP2.copy(pDesired).sub(patrick.position).normalize();
+    patrick.position.addScaledVector(TMP2,Math.min(7,pd2*3)*dt);
+    collideWorld(patrick.position,0.5);
+  }
+  patrick.position.y=Math.abs(Math.sin(t*7))*0.06;
+  /* patrick shoots nearest clone */
+  let nearest=null,nd=22;
+  for(const e of enemies){
+    if(e.grow>0.2)continue;
+    const d=patrick.position.distanceTo(e.mesh.position);
+    if(d<nd){nd=d;nearest=e;}
+  }
+  if(nearest){
+    patrick.lookAt(nearest.mesh.position.x,0,nearest.mesh.position.z);
+    if(patrickState.shootCd<=0){
+      patrickState.shootCd=1.15;
+      const m=new THREE.Mesh(starGeo,M.star);
+      m.position.copy(patrick.position);m.position.y=1.3;
+      TMP2.copy(nearest.mesh.position);TMP2.y+=nearest.elite?0.6:0.35;
+      TMP2.sub(m.position).normalize();
+      m.lookAt(TMP2.clone().add(m.position));
+      scene.add(m);
+      stars.push({mesh:m,vel:TMP2.clone().multiplyScalar(16),life:1.8});
+      tone(400,700,0.08,'triangle',0.05);
+    }
+  }else{
+    patrick.lookAt(player.pos.x,0,player.pos.z);
+  }
+
+  /* krabby patty pickups */
+  pattyTimer-=dt;
+  if(pattyTimer<=0&&patties.length<2){
+    pattyTimer=16;
+    const spots=[[-8,5],[8,5],[-5,10.5],[5,10.5],[0,2],[-11,-1],[11,-1]];
+    const s=spots[Math.floor(Math.random()*spots.length)];
+    const g=makePatty();
+    g.position.set(s[0],0.35,s[1]);
+    scene.add(g);
+    patties.push({mesh:g});
+    say('SpongeBob','Ooh, a fresh Krabby Patty!','#ffe95e');
+  }
+  for(let i=patties.length-1;i>=0;i--){
+    const pt=patties[i];
+    pt.mesh.rotation.y+=dt*2;
+    pt.mesh.position.y=0.35+Math.sin(t*3)*0.08;
+    if(pt.mesh.position.distanceTo(player.pos)<1.2){
+      player.hp=Math.min(100,player.hp+30);
+      sHeal();flash('rgba(80,255,80,.4)',0.5);
+      scene.remove(pt.mesh);patties.splice(i,1);
+    }
+  }
+
+  /* formula visuals */
+  const thieves=enemies.filter(e=>e.stealing).length;
+  if(thieves){
+    bottle.rotation.z=Math.sin(t*30)*0.12;
+    bottle.position.y=1.1+Math.abs(Math.sin(t*15))*0.05;
+    fLight.intensity=0.9+Math.sin(t*25)*0.5;
+  }else{
+    bottle.rotation.z=0;bottle.position.y=1.1;
+    bottle.rotation.y+=dt*0.8;
+    fLight.intensity=0.9;
+    if(formulaHP>0)formulaHP=Math.min(100,formulaHP+1.1*dt);
+  }
+
+  /* wave flow */
+  if(!waveActive){
+    intermission-=dt;
+    if(intermission<=0)startWave();
+  }else{
+    if(spawnQueue>0){
+      spawnTimer-=dt;
+      if(spawnTimer<=0){spawnTimer=Math.max(0.45,1.2-wave*0.1);spawnEnemy();spawnQueue--;}
+    }else if(enemies.length===0){
+      waveActive=false;score+=50;
+      if(wave>=MAXWAVE){win();}
+      else{
+        announce('WAVE CLEARED!','+50 points');
+        say('Patrick',PATRICK_LINES[Math.floor(Math.random()*PATRICK_LINES.length)]);
+        intermission=4;
+      }
+    }
+  }
+  updateHUD();
+}
+
+/* ---------- main loop ---------- */
+const clock=new THREE.Clock();
+function animate(){
+  requestAnimationFrame(animate);
+  const dt=Math.min(clock.getDelta(),0.05);
+  if(started&&!paused&&!over)update(dt);
+  renderer.render(scene,camera);
+}
+animate();
+
+/* ---------- start ---------- */
+function start(){
+  started=true;paused=false;hideOverlay();
+  if(!TEST)document.body.requestPointerLock();
+  announce('DEFEND THE FORMULA!');
+  say('SpongeBob',"I'm ready! Bring it on, Plankton!",'#ffe95e');
+  updateHUD();
+}
+$('playBtn').onclick=start;
+camera.position.set(0,EYE,10);
+camera.rotation.order='YXZ';
+
+if(TEST){
+  window.__game={
+    get wave(){return wave},get enemies(){return enemies.length},
+    get hp(){return player.hp},get formula(){return formulaHP},
+    get score(){return score},get started(){return started},get over(){return over},
+    setYawPitch(y,p){yaw=y;pitch=p;},
+    fire(v){mouseDown=v;}
+  };
+  start();
+}
+</script>
+</body>
+</html>

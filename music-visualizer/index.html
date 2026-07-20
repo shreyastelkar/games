@@ -1,0 +1,125 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Pulse — Music Visualizer</title>
+<link rel="stylesheet" href="style.css">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'%3E%3Ccircle cx='50' cy='50' r='45' fill='%23ff2e88'/%3E%3C/svg%3E">
+</head>
+<body>
+
+<canvas id="viz"></canvas>
+
+<div id="ui" class="ui">
+  <header class="panel top-panel">
+    <div class="brand">
+      <span class="dot"></span>
+      <h1>Pulse</h1>
+      <span class="subtitle">a music visualizer</span>
+    </div>
+    <div class="top-actions">
+      <button id="hideBtn" class="icon-btn" title="Hide UI (H)">🙈</button>
+      <button id="fullscreenBtn" class="icon-btn" title="Fullscreen (F)">⛶</button>
+    </div>
+  </header>
+
+  <section class="panel side-panel">
+
+    <div class="group">
+      <h2>1 · Source</h2>
+      <div class="btn-row" id="sourceButtons">
+        <button class="pill active" data-source="demo">🎹 Demo</button>
+        <button class="pill" data-source="file">📁 Your File</button>
+        <button class="pill" data-source="mic">🎤 Mic / System</button>
+        <button class="pill" data-source="spotify">🟢 Spotify</button>
+      </div>
+
+      <div id="panel-demo" class="source-panel">
+        <label class="field-label">Preset</label>
+        <select id="presetSelect">
+          <option value="neon">Neon Pulse — 124 BPM house</option>
+          <option value="chill">Chill Wave — 84 BPM lo-fi</option>
+          <option value="arcade">Retro Arcade — 150 BPM chiptune</option>
+        </select>
+        <div class="btn-row">
+          <button id="demoPlayBtn" class="primary">▶ Play</button>
+        </div>
+      </div>
+
+      <div id="panel-file" class="source-panel hidden">
+        <label class="field-label">Choose an audio file (mp3, wav, m4a…)</label>
+        <input type="file" id="fileInput" accept="audio/*">
+        <div class="btn-row">
+          <button id="filePlayBtn" class="primary" disabled>▶ Play</button>
+        </div>
+      </div>
+
+      <div id="panel-mic" class="source-panel hidden">
+        <p class="hint">Visualize <em>anything</em> playing through your speakers — including the Spotify desktop app — by listening through your mic, or (Chrome) by sharing a browser tab's audio.</p>
+        <div class="btn-row">
+          <button id="micBtn" class="primary">🎤 Use Microphone</button>
+          <button id="tabAudioBtn" class="secondary">🖥️ Share Tab Audio</button>
+        </div>
+      </div>
+
+      <div id="panel-spotify" class="source-panel hidden">
+        <div id="spotifySetup">
+          <p class="hint">Connects to the Spotify Web API to show what you're playing and sync visuals to its tempo. Spotify doesn't allow apps to read the actual audio stream, so this uses track data instead of a live waveform — still fun, and it's really your music.</p>
+          <label class="field-label">Spotify Client ID</label>
+          <input type="text" id="clientIdInput" placeholder="Paste your Client ID from developer.spotify.com">
+          <p class="hint small">First time? See the README for the 2-minute setup. Your Client ID is saved locally in this browser only.</p>
+          <div class="btn-row">
+            <button id="spotifyConnectBtn" class="primary">🟢 Connect to Spotify</button>
+          </div>
+        </div>
+        <div id="spotifyNowPlaying" class="hidden">
+          <div class="now-playing">
+            <img id="npArt" alt="Album art">
+            <div class="np-meta">
+              <div id="npTrack" class="np-track">—</div>
+              <div id="npArtist" class="np-artist">—</div>
+              <div class="np-progress"><div id="npProgressBar"></div></div>
+            </div>
+          </div>
+          <div class="btn-row">
+            <button id="spotifyDisconnectBtn" class="secondary">Disconnect</button>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <div class="group">
+      <h2>2 · Visual Mode</h2>
+      <div class="btn-row" id="modeButtons">
+        <button class="pill active" data-mode="bars">🌈 Bars</button>
+        <button class="pill" data-mode="particles">✨ Particles</button>
+        <button class="pill" data-mode="orb">🔮 Orb</button>
+        <button class="pill" data-mode="tunnel">🌀 Tunnel</button>
+      </div>
+    </div>
+
+    <div class="group">
+      <h2>3 · Sensitivity</h2>
+      <input type="range" id="sensitivitySlider" min="0.5" max="2" step="0.05" value="1">
+    </div>
+
+    <div id="status" class="status">Pick a source to get started.</div>
+  </section>
+
+  <footer class="panel help-panel">
+    <span><kbd>1-4</kbd> mode</span>
+    <span><kbd>Space</kbd> play/pause</span>
+    <span><kbd>H</kbd> hide UI</span>
+    <span><kbd>F</kbd> fullscreen</span>
+  </footer>
+</div>
+
+<div id="hiddenHint" class="hidden-hint hidden">press <kbd>H</kbd> to bring the UI back</div>
+
+<script src="js/spotify.js"></script>
+<script src="js/synth.js"></script>
+<script src="js/visualizer.js"></script>
+<script src="js/main.js"></script>
+</body>
+</html>
