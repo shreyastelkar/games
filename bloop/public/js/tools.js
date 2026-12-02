@@ -26,15 +26,15 @@ export const TOOLS = [
 .string{color:#a8f0c0}.number{color:#ffd58a}.boolean{color:#ff9fd0}.object{color:var(--dim)}b{font-weight:500;color:#a9d4ff}`,
     `<textarea id="in" rows="5" placeholder='Paste JSON here…  {"hello": ["world", 42]}'></textarea>
 <div class="row"><button id="fmt">Format</button><button id="min">Minify</button><button id="cp">Copy</button><span id="st"></span></div><div id="tree" class="grow mono card"></div>`,
-    `let val;const inp=$('in'),tree=$('tree');
+    `let val,h;const inp=$('in'),tree=$('tree');
 function node(k,v,path){if(v&&typeof v==='object'){const d=document.createElement('details'),a=Array.isArray(v),ks=Object.keys(v);d.open=path.split(/[.[]/).length<3;
 const s=document.createElement('summary');s.innerHTML='<b>'+esc(k)+'</b> <span class=dim>'+(a?'['+ks.length+']':'{'+ks.length+'}')+'</span>';d.append(s);
 for(const kk of ks.slice(0,400))d.append(node(kk,v[kk],a?path+'['+kk+']':path+'.'+kk));if(ks.length>400){const m=document.createElement('div');m.className='leaf dim';m.textContent='… '+(ks.length-400)+' more';d.append(m)}return d}
 const r=document.createElement('div');r.className='leaf';r.innerHTML='<b>'+esc(k)+'</b>: <span class="'+(v===null?'object':typeof v)+'">'+esc(JSON.stringify(v))+'</span>';r.onclick=()=>copy(path,path);return r}
 function parse(){const t=inp.value.trim();tree.innerHTML='';if(!t){say('');return}try{val=JSON.parse(t);tree.append(node('$',val,'$'));say((t.length/1024).toFixed(1)+' KB · valid · click a value to copy its path','ok')}
 catch(e){val=undefined;say(e.message,'bad');const m=/position (\\d+)/.exec(e.message);if(m){inp.focus();inp.setSelectionRange(+m[1],+m[1]+1)}}}
-let h;inp.oninput=()=>{clearTimeout(h);h=setTimeout(()=>{parse();bubble.save('in',inp.value.slice(0,200000))},200)};
-$('fmt').onclick=()=>{if(val!==undefined){inp.value=JSON.stringify(val,null,2);parse()}};$('min').onclick=()=>{if(val!==undefined){inp.value=JSON.stringify(val);parse()}};$('cp').onclick=()=>copy(inp.value,'JSON');
+inp.oninput=()=>{clearTimeout(h);h=setTimeout(()=>{parse();bubble.save('in',inp.value.slice(0,200000))},200)};
+$('fmt').onclick=()=>{clearTimeout(h);parse();if(val!==undefined){inp.value=JSON.stringify(val,null,2);parse();bubble.save('in',inp.value.slice(0,200000))}};$('min').onclick=()=>{clearTimeout(h);parse();if(val!==undefined){inp.value=JSON.stringify(val);parse();bubble.save('in',inp.value.slice(0,200000))}};$('cp').onclick=()=>copy(inp.value,'JSON');
 bubble.load('in').then(v=>{if(v){inp.value=v;parse()}});`),
   },
   {
