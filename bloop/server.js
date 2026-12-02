@@ -238,10 +238,12 @@ const server = http.createServer(async (req, res) => {
         fs.writeFileSync(STATE_FILE, JSON.stringify({ fresh: true, rev: current + 1 }));
         res.writeHead(204); return res.end();
       }
-      // A session whose previous write landed but whose reply was lost retries from one revision back: that is its own write, not a conflict.
-      const ownRetry = next.writer && next.writer === lastWriter && (next.rev || 0) === current - 1;
-      if ((next.rev || 0) !== current && !ownRetry) { res.writeHead(409, { 'Content-Type': 'application/json' }); return res.end(JSON.stringify({ rev: current })); }
-      next.rev = ownRetry ? current : current + 1; // a retry rewrites the same revision, however many times its reply is lost
+      // If the newest state on disk was written by this same window, nobody else has written since, so it may write
+      // again even when it never saw the reply (lost response). Every write still advances the revision, so any
+      // other window that loaded in between gets a 409 instead of overwriting.
+      const ownLast = !!next.writer && next.writer === lastWriter;
+      if ((next.rev || 0) !== current && !ownLast) { res.writeHead(409, { 'Content-Type': 'application/json' }); return res.end(JSON.stringify({ rev: current })); }
+      next.rev = current + 1;
       fs.writeFileSync(STATE_FILE + '.tmp', JSON.stringify(next));
       fs.renameSync(STATE_FILE + '.tmp', STATE_FILE);
       res.writeHead(200, { 'Content-Type': 'application/json' }); return res.end(JSON.stringify({ rev: next.rev }));
