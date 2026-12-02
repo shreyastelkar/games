@@ -31,10 +31,11 @@ function node(k,v,path){if(v&&typeof v==='object'){const d=document.createElemen
 const s=document.createElement('summary');s.innerHTML='<b>'+esc(k)+'</b> <span class=dim>'+(a?'['+ks.length+']':'{'+ks.length+'}')+'</span>';d.append(s);
 for(const kk of ks.slice(0,400))d.append(node(kk,v[kk],a?path+'['+kk+']':path+'.'+kk));if(ks.length>400){const m=document.createElement('div');m.className='leaf dim';m.textContent='… '+(ks.length-400)+' more';d.append(m)}return d}
 const r=document.createElement('div');r.className='leaf';r.innerHTML='<b>'+esc(k)+'</b>: <span class="'+(v===null?'object':typeof v)+'">'+esc(JSON.stringify(v))+'</span>';r.onclick=()=>copy(path,path);return r}
-function parse(){const t=inp.value.trim();tree.innerHTML='';if(!t){say('');return}try{val=JSON.parse(t);tree.append(node('$',val,'$'));say((t.length/1024).toFixed(1)+' KB · valid · click a value to copy its path','ok')}
+const keep=()=>{const v=inp.value;if(v.length<=200000)bubble.save('in',v);else{bubble.save('in','');say('valid, but too large to remember after closing (over 200 KB)','bad')}};
+function parse(){const t=inp.value.trim();tree.innerHTML='';if(!t){val=undefined;say('');return}try{val=JSON.parse(t);tree.append(node('$',val,'$'));say((t.length/1024).toFixed(1)+' KB · valid · click a value to copy its path','ok')}
 catch(e){val=undefined;say(e.message,'bad');const m=/position (\\d+)/.exec(e.message);if(m){inp.focus();inp.setSelectionRange(+m[1],+m[1]+1)}}}
-inp.oninput=()=>{clearTimeout(h);h=setTimeout(()=>{parse();bubble.save('in',inp.value.slice(0,200000))},200)};
-$('fmt').onclick=()=>{clearTimeout(h);parse();if(val!==undefined){inp.value=JSON.stringify(val,null,2);parse();bubble.save('in',inp.value.slice(0,200000))}};$('min').onclick=()=>{clearTimeout(h);parse();if(val!==undefined){inp.value=JSON.stringify(val);parse();bubble.save('in',inp.value.slice(0,200000))}};$('cp').onclick=()=>copy(inp.value,'JSON');
+inp.oninput=()=>{clearTimeout(h);h=setTimeout(()=>{parse();keep()},200)};
+$('fmt').onclick=()=>{clearTimeout(h);parse();if(val!==undefined){inp.value=JSON.stringify(val,null,2);parse();keep()}};$('min').onclick=()=>{clearTimeout(h);parse();if(val!==undefined){inp.value=JSON.stringify(val);parse();keep()}};$('cp').onclick=()=>copy(inp.value,'JSON');
 bubble.load('in').then(v=>{if(v){inp.value=v;parse()}});`),
   },
   {
