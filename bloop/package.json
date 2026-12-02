@@ -1,0 +1,21 @@
+{
+  "name": "bubble-os",
+  "version": "1.0.0",
+  "description": "Bloop: a bubble desktop that talks back",
+  "main": "electron/main.js",
+  "scripts": {
+    "start": "electron .",
+    "web": "node server.js",
+    "desktop:install": "scripts/install.sh",
+    "desktop:uninstall": "scripts/uninstall.sh"
+  },
+  "keywords": [],
+  "author": "",
+  "license": "ISC",
+  "type": "commonjs",
+  "dependencies": {
+    "electron": "^45.6.0",
+    "three": "^0.187.0"
+  },
+  "private": true
+}
