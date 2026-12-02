@@ -10,6 +10,7 @@ export const state = {
 };
 
 const SID = Math.random().toString(36).slice(2) + Date.now().toString(36); // identifies this window's writes
+let failures = 0;
 let timer = null, loaded = false, saving = false, dirty = false, pendingSince = 0;
 // Never save until the saved state was actually read (a failed read must not overwrite it), and never
 // on top of a revision this session did not load (another window changed the desktop).
@@ -27,12 +28,17 @@ async function flush() {
   try {
     const snapshot = { ...state, writer: SID, apps: state.apps.filter((a) => !a.building).map(({ abort, generating, ...a }) => a) };
     const body = JSON.stringify(snapshot);
-    const res = await fetch('/api/state', { method: 'PUT', headers: { 'Content-Type': 'application/json' }, body, keepalive: body.length < 60000 });
+    const res = await fetch('/api/state', { method: 'PUT', headers: { 'Content-Type': 'application/json' }, body, keepalive: new Blob([body]).size < 60000 }); // keepalive is capped at 64 KiB of bytes, not characters
     if (res.status === 409) {
       loaded = false; // stale session: stop writing for good
       emit('toast', { text: 'This desktop was changed in another Bloop window, so this one has stopped saving. Reload it to pick up the latest.', kind: 'bad', ttl: 600000 });
-    } else if (res.ok) state.rev = (await res.json()).rev;
-  } catch { /* server unreachable: the next save retries */ }
+    } else if (res.ok) { state.rev = (await res.json()).rev; failures = 0; }
+    else throw new Error('save failed: ' + res.status);
+  } catch {
+    // the next save retries; if it keeps failing, say so instead of losing work silently
+    if (++failures === 3) emit('toast', { text: 'Bloop cannot save your desktop right now. Recent changes may be lost if you quit.', kind: 'bad', ttl: 30000 });
+    if (failures < 20) { dirty = true; await new Promise((r) => setTimeout(r, 1500)); }
+  }
   saving = false;
   if (dirty) save();
 }
