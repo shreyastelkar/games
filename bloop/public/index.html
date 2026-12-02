@@ -1,0 +1,77 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Bloop</title>
+<link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'><text y='.9em' font-size='90'>🫧</text></svg>">
+<script type="importmap">{"imports":{"three":"/vendor/three/build/three.module.js","three/addons/":"/vendor/three/examples/jsm/"}}</script>
+<link rel="stylesheet" href="/style.css">
+</head>
+<body>
+<canvas id="back"></canvas>
+
+<div id="desk">
+  <div id="orbs"></div>
+  <div id="wins"></div>
+</div>
+
+<canvas id="front"></canvas>
+
+<div id="overlay">
+  <div id="pet-hits"></div>
+  <div id="speech"></div>
+  <div id="conjure-ring" hidden><span id="ring-size"></span></div>
+</div>
+
+<header id="hud">
+  <div class="mark"><span class="dot"></span>bloop</div>
+  <div class="hud-right">
+    <span id="mood-name"></span>
+    <span id="clock"></span>
+    <button class="chip-btn" id="btn-hatch" title="Hatch a pet">🥚</button>
+    <button class="chip-btn" id="btn-sound" title="Sound">🔔</button>
+    <button class="chip-btn" id="btn-settings" title="Settings">⚙︎</button>
+  </div>
+</header>
+
+<div id="settings" class="glass" hidden>
+  <h3>Desktop mind</h3>
+  <label>How chatty should the desktop be?
+    <div class="seg" data-key="chatty">
+      <button data-v="0">Quiet</button><button data-v="1">Friendly</button><button data-v="2">Chatty</button>
+    </div>
+  </label>
+  <label>App-building brain
+    <div class="seg" data-key="model">
+      <button data-v="haiku">Quick</button><button data-v="sonnet">Balanced</button><button data-v="opus">Deep</button><button data-v="fable">Deepest</button>
+    </div>
+  </label>
+  <label>Ambient bubbles
+    <div class="seg" data-key="density">
+      <button data-v="0">None</button><button data-v="6">Few</button><button data-v="18">Some</button><button data-v="48">Lots</button>
+    </div>
+  </label>
+  <label>Pets speak out loud
+    <div class="seg" data-key="voice"><button data-v="0">Silent</button><button data-v="1">Aloud</button></div>
+  </label>
+  <label class="native-only">Notice which app I'm in (so nudges fit what I'm doing)
+    <div class="seg" data-key="aware"><button data-v="0">No</button><button data-v="1">Yes</button></div>
+  </label>
+  <button class="pill danger" id="btn-reset">Pop everything &amp; start fresh</button>
+</div>
+
+<div id="dock">
+  <div id="tips"></div>
+  <form id="prompt" class="glass">
+    <span class="spark">✦</span>
+    <input id="prompt-input" autocomplete="off" spellcheck="false" placeholder="Ask, or make anything — an app, a pet, a mood, a reminder…">
+    <button type="submit" title="Send">↵</button>
+    <button type="button" id="btn-stop" class="native-only" title="Turn Bloop off">⏻</button>
+  </form>
+  <div id="hint">drag anywhere to select a region and create something there · drop one orb on another to fuse them · <span class="native-only">Esc to go back to work</span></div>
+</div>
+
+<script type="module" src="/js/main.js"></script>
+</body>
+</html>

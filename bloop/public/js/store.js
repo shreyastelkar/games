@@ -1,0 +1,39 @@
+// Desktop state, persistence, and a tiny event bus.
+export const state = {
+  apps: [], pets: [],
+  theme: { name: 'lagoon dusk', c1: '#0d1036', c2: '#1b6b97', c3: '#e889cf' },
+  settings: { chatty: 1, model: 'sonnet', density: 48, sound: true, voice: 0, aware: 1 },
+  reminders: [],
+  stats: { pops: 0, built: 0, visits: 0 },
+  seeded: false,
+};
+
+let timer = null;
+export function save() {
+  clearTimeout(timer);
+  timer = setTimeout(() => {
+    const snapshot = { ...state, apps: state.apps.filter((a) => !a.building).map(({ abort, ...a }) => a) };
+    fetch('/api/state', { method: 'PUT', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(snapshot) }).catch(() => {});
+  }, 400);
+}
+export async function load() {
+  try {
+    const s = await (await fetch('/api/state')).json();
+    if (s) {
+      Object.assign(state, s, { settings: { ...state.settings, ...s.settings }, stats: { ...state.stats, ...s.stats } });
+    }
+  } catch { /* first run or server hiccup: start fresh */ }
+}
+export async function wipe() {
+  await fetch('/api/state', { method: 'PUT', headers: { 'Content-Type': 'application/json' }, body: 'null' });
+  location.reload();
+}
+
+const subs = {};
+export const on = (ev, fn) => (subs[ev] ||= []).push(fn);
+export const emit = (ev, data) => (subs[ev] || []).forEach((fn) => fn(data));
+export const uid = () => Math.random().toString(36).slice(2, 10);
+export const esc = (s) => String(s).replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
+export const copyText = (t) => (window.bloopNative?.copy ? window.bloopNative.copy(String(t)) : navigator.clipboard?.writeText(String(t)).catch(() => {}));
+/** A system notification, for things worth knowing while Bloop is hidden behind your windows. */
+export const notify = (title, body) => window.bloopNative?.notify?.(String(title), String(body));
