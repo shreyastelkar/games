@@ -64,6 +64,15 @@ Offer "suggest" about one time in three, only when it fits the moment, and never
 c1 is the deep base (dark, saturated), c2 the mid glow, c3 the bright accent. Keep c1 dark enough for white text.`,
 };
 
+// Captures are kept for a few minutes (so "Try again" still has its pixels), then swept.
+function sweepShots() {
+  for (const f of fs.readdirSync(SANDBOX)) {
+    const m = f.match(/^shot-(\d+)\.png$/);
+    if (m && Date.now() - Number(m[1]) > 10 * 60e3) fs.unlink(path.join(SANDBOX, f), () => {});
+  }
+}
+setInterval(sweepShots, 60e3).unref();
+
 function streamClaude({ kind, prompt, model, image }, res, req) {
   if (!CLAUDE_BIN) { res.writeHead(503); return res.end('The `claude` CLI was not found on this machine.'); }
   const system = SYSTEM[kind];
@@ -71,7 +80,7 @@ function streamClaude({ kind, prompt, model, image }, res, req) {
   const fallback = ['build', 'remix', 'see', 'ocr'].includes(kind) ? 'sonnet' : 'haiku';
   let imgFile = null;
   if (image) { // a screen region the user lassoed; captured by the desktop shell into the sandbox dir
-    if (!/^shot-\d+\.png$/.test(image) || !fs.existsSync(path.join(SANDBOX, image))) { res.writeHead(400); return res.end('bad image'); }
+    if (!/^shot-\d+\.png$/.test(image) || !fs.existsSync(path.join(SANDBOX, image))) { res.writeHead(400); return res.end('that screen capture has expired; select the region again'); }
     imgFile = path.join(SANDBOX, image);
     prompt = `The user selected a region of their screen with the mouse. It is saved as the image file ${imgFile}. Read that image file first (say nothing before reading it), then do the task.\n\n${prompt}`;
   }
@@ -100,7 +109,6 @@ function streamClaude({ kind, prompt, model, image }, res, req) {
   child.stderr.on('data', (d) => { stderr += d; });
   child.on('error', (e) => { res.end('[[bloop-error]] ' + e.message); });
   child.on('close', (code) => {
-    if (imgFile) fs.unlink(imgFile, () => {});
     if (code !== 0 && !wrote) res.write('[[bloop-error]] claude exited ' + code + ': ' + stderr.slice(-300));
     res.end();
   });
@@ -212,9 +220,12 @@ const server = http.createServer(async (req, res) => {
       // Optimistic concurrency: a session may only save on top of the revision it loaded,
       // so a stale second window cannot silently replace newer apps, pets and notes.
       const next = JSON.parse(await readBody(req, 2e7));
-      if (next === null) { fs.rmSync(STATE_FILE, { force: true }); res.writeHead(204); return res.end(); } // explicit "start fresh"
       let current = 0;
       try { current = JSON.parse(fs.readFileSync(STATE_FILE, 'utf8')).rev || 0; } catch { /* no state yet */ }
+      if (next === null) { // explicit "start fresh": keep the revision counter moving so stale windows still get a 409
+        fs.writeFileSync(STATE_FILE, JSON.stringify({ fresh: true, rev: current + 1 }));
+        res.writeHead(204); return res.end();
+      }
       if ((next.rev || 0) !== current) { res.writeHead(409, { 'Content-Type': 'application/json' }); return res.end(JSON.stringify({ rev: current })); }
       next.rev = current + 1;
       fs.writeFileSync(STATE_FILE + '.tmp', JSON.stringify(next));

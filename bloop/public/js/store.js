@@ -39,7 +39,8 @@ export async function load() {
       const res = await fetch('/api/state');
       if (!res.ok) throw new Error('state read failed: ' + res.status);
       const s = await res.json(); // null on a genuine first run
-      if (s) Object.assign(state, s, { settings: { ...state.settings, ...s.settings }, stats: { ...state.stats, ...s.stats } });
+      if (s?.fresh) state.rev = s.rev || 0; // desktop was reset: start from defaults, on top of the reset's revision
+      else if (s) Object.assign(state, s, { settings: { ...state.settings, ...s.settings }, stats: { ...state.stats, ...s.stats } });
       loaded = true;
       return;
     } catch (e) { err = e; await new Promise((r) => setTimeout(r, 600)); }

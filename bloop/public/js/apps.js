@@ -223,6 +223,7 @@ async function generate(app, kind, prompt, label, image) {
     const parsed = parseApp(text);
     if (!byId(app.id)) return;
     app.prevHtml = app.building ? null : app.html;
+    app.prevTrusted = !!app.trusted; // trust belongs to the exact HTML it was granted for
     Object.assign(app, { title: parsed.title, emoji: parsed.emoji, hue: parsed.hue, html: parsed.html, building: false, trusted: false });
     gest.done();
     mountFrame(app); renderOrb(app);
@@ -232,7 +233,7 @@ async function generate(app, kind, prompt, label, image) {
     return true;
   } catch (e) {
     if (e.name === 'AbortError' || !byId(app.id)) return;
-    gest.fail(e.message, () => generate(app, kind, prompt, label));
+    gest.fail(e.message, () => generate(app, kind, prompt, label, image));
   }
 }
 
@@ -269,6 +270,7 @@ function toggleRemix(app) {
   });
   row.querySelector('.b-undo')?.addEventListener('click', () => {
     [app.html, app.prevHtml] = [app.prevHtml, app.html];
+    [app.trusted, app.prevTrusted] = [!!app.prevTrusted, !!app.trusted];
     row.remove(); mountFrame(app); snd.bloop(); save();
   });
 }
