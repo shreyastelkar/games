@@ -230,7 +230,8 @@ async function generateOnce(app, kind, prompt, label, image) {
     if (!byId(app.id)) return gest.done();
     app.prevHtml = app.building ? null : app.html;
     app.prevTrusted = !!app.trusted; // trust belongs to the exact HTML it was granted for
-    Object.assign(app, { title: parsed.title, emoji: parsed.emoji, hue: parsed.hue, html: parsed.html, building: false, trusted: false });
+    app.prevTool = app.tool; // a reshaped tool is no longer "the" built-in, so picking that tool again makes a fresh one
+    Object.assign(app, { title: parsed.title, emoji: parsed.emoji, hue: parsed.hue, html: parsed.html, building: false, trusted: false, tool: null });
     gest.done();
     mountFrame(app); renderOrb(app);
     snd.chime();
@@ -277,6 +278,7 @@ function toggleRemix(app) {
   row.querySelector('.b-undo')?.addEventListener('click', () => {
     [app.html, app.prevHtml] = [app.prevHtml, app.html];
     [app.trusted, app.prevTrusted] = [!!app.prevTrusted, !!app.trusted];
+    [app.tool, app.prevTool] = [app.prevTool || null, app.tool || null];
     row.remove(); mountFrame(app); snd.bloop(); save();
   });
 }
