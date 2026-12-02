@@ -207,7 +207,9 @@ const server = http.createServer(async (req, res) => {
   try {
     // Local-only app: refuse cross-site requests so a random web page can't drive the CLI.
     const origin = req.headers.origin;
-    if (origin && !/^http:\/\/(localhost|127\.0\.0\.1):\d+$/.test(origin)) { res.writeHead(403); return res.end(); }
+    // Only Bloop's own page (exact port) may call the API: another local dev server must not be able to spend the user's Claude usage.
+    if (origin && origin !== `http://localhost:${PORT}` && origin !== `http://127.0.0.1:${PORT}`) { res.writeHead(403); return res.end(); }
+    if (req.method !== 'GET' && !/^application\/json\b/.test(req.headers['content-type'] || '')) { res.writeHead(415); return res.end('JSON only'); }
 
     if (p === '/api/ai' && req.method === 'POST') {
       return streamClaude(JSON.parse(await readBody(req)), res, req);

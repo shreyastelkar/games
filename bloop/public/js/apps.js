@@ -7,14 +7,15 @@ import * as snd from './sound.js';
 
 const orbsEl = document.getElementById('orbs'), winsEl = document.getElementById('wins');
 const wins = new Map(); // app.id -> { el, iframe }
-const closing = new Map(); // iframe window -> { id, w, timer }, for a moment after minimising, so debounced saves still land
 let zTop = 10;
 const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
 const byId = (id) => state.apps.find((a) => a.id === id);
 
 // ---------- the sandboxed document ----------
 function frameDoc(app) {
-  const sdk = `<script>(()=>{const pend={};let n=0;
+  // Generated code gets no network at all: it can read its own saved data, so it must not be able to send it anywhere.
+  const sdk = `<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'unsafe-inline' 'unsafe-eval' blob:; style-src 'unsafe-inline'; img-src data: blob:; media-src data: blob:; font-src data:; worker-src blob:; connect-src 'none'; form-action 'none'; base-uri 'none'">
+<script>(()=>{const pend={};let n=0;
 const call=(op,args)=>new Promise(r=>{const id=++n;pend[id]=r;parent.postMessage({bloop:1,op,args,id},'*')});
 addEventListener('message',e=>{const d=e.data;if(d&&d.bloopReply&&pend[d.id]){pend[d.id](d.value);delete pend[d.id]}});
 window.bubble={save:(k,v)=>call('save',[k,v]),load:k=>call('load',[k]),say:t=>call('say',[t]),notify:t=>call('say',[t]),sys:n=>call('sys',[n]),copy:t=>call('copy',[t]),setTitle:t=>call('title',[t]),pop:()=>call('pop',[])};
@@ -34,11 +35,6 @@ addEventListener('message', async (e) => {
   if (!d || !d.bloop) return;
   let app = null;
   for (const [id, w] of wins) if (w.iframe && w.iframe.contentWindow === e.source) app = byId(id);
-  if (!app && closing.has(e.source)) { // a minimised app flushing its last edits
-    const late = byId(closing.get(e.source).id);
-    if (late && d.op === 'save') { (late.data ||= {})[String(d.args?.[0])] = d.args?.[1]; save(); }
-    return;
-  }
   if (!app) return;
   let value = null;
   const [a, b] = d.args || [];
@@ -138,27 +134,26 @@ function mountFrame(app) {
 
 export function openApp(id) {
   const app = byId(id); if (!app) return;
-  if (wins.has(id)) return focus(app);
+  const have = wins.get(id);
+  if (have && !have.min) return focus(app);
   app.open = true;
-  const back = [...closing.entries()].find(([, c]) => c.id === id);
-  if (back) { // reopened while still deflating: revive the same iframe so its unsaved edits are not forked
-    const [frame, c] = back;
-    clearTimeout(c.timer); closing.delete(frame);
-    c.w.el.classList.remove('closing'); wins.set(id, c.w); c.w.layout(); focus(app);
+  if (have) { // minimised: the same iframe has been running in the background the whole time
+    clearTimeout(have.hideTimer); have.min = false;
+    have.el.style.display = ''; have.el.classList.remove('closing');
+    have.el.style.animation = 'none'; void have.el.offsetWidth; have.el.style.animation = '';
+    have.layout(); focus(app);
   } else { mountWindow(app); mountFrame(app); }
   renderOrb(app);
   snd.inflate(); fx.burst(app.x + app.w / 2, app.y + app.h / 2, { n: 18, speed: 240, hue: app.hue, ring: 40 });
   emit('opened', app); save();
 }
 
+/** Minimise to an orb. The iframe stays alive (hidden) so timers keep running and pending saves land. */
 export function closeApp(id, silent) {
-  const app = byId(id), w = wins.get(id); if (!w) return;
-  wins.delete(id);
-  w.el.classList.add('closing');
-  const frame = w.iframe?.contentWindow;
-  // keep the (invisible) iframe alive past typical input debounces so pending bubble.save calls are not lost
-  const timer = setTimeout(() => { w.el.remove(); if (frame) closing.delete(frame); }, 1500);
-  if (frame) closing.set(frame, { id, w, timer });
+  const app = byId(id), w = wins.get(id); if (!w || w.min) return;
+  w.min = true;
+  w.el.classList.add('closing'); w.el.classList.remove('focus', 'hot');
+  w.hideTimer = setTimeout(() => { w.el.style.display = 'none'; }, 300);
   if (app) { app.open = false; renderOrb(app); if (!silent) snd.deflate(); save(); }
 }
 
@@ -166,10 +161,11 @@ export function removeApp(id) {
   const app = byId(id); if (!app) return;
   app.abort?.abort?.();
   const w = wins.get(id);
-  const cx = w ? app.x + app.w / 2 : app.ox, cy = w ? app.y + app.h / 2 : app.oy;
-  fx.burst(cx, cy, { n: 70, speed: 380, hue: app.hue, spread: 200, ring: w ? Math.min(app.w, app.h) / 3 : 36, size: 12 });
+  const shown = w && !w.min;
+  const cx = shown ? app.x + app.w / 2 : app.ox, cy = shown ? app.y + app.h / 2 : app.oy;
+  fx.burst(cx, cy, { n: 70, speed: 380, hue: app.hue, spread: 200, ring: shown ? Math.min(app.w, app.h) / 3 : 36, size: 12 });
   snd.pop(0.9);
-  if (w) { wins.delete(id); w.el.classList.add('closing'); setTimeout(() => w.el.remove(), 300); }
+  if (w) { wins.delete(id); clearTimeout(w.hideTimer); w.el.classList.add('closing'); setTimeout(() => w.el.remove(), 300); }
   const orb = orbsEl.querySelector(`[data-id="${id}"]`);
   if (orb) { orb.classList.add('popping'); setTimeout(() => orb.remove(), 300); }
   state.apps = state.apps.filter((a) => a.id !== id);
@@ -314,4 +310,4 @@ export function initApps() {
   for (const app of state.apps.filter((a) => a.open)) { app.open = false; openApp(app.id); }
   addEventListener('resize', () => { for (const [, w] of wins) w.layout(); });
 }
-export const openCount = () => wins.size;
+export const openCount = () => [...wins.values()].filter((w) => !w.min).length;
