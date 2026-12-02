@@ -7,7 +7,7 @@ import * as snd from './sound.js';
 
 const orbsEl = document.getElementById('orbs'), winsEl = document.getElementById('wins');
 const wins = new Map(); // app.id -> { el, iframe }
-const closing = new Map(); // iframe window -> app.id, for a moment after minimising, so debounced saves still land
+const closing = new Map(); // iframe window -> { id, w, timer }, for a moment after minimising, so debounced saves still land
 let zTop = 10;
 const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
 const byId = (id) => state.apps.find((a) => a.id === id);
@@ -35,7 +35,7 @@ addEventListener('message', async (e) => {
   let app = null;
   for (const [id, w] of wins) if (w.iframe && w.iframe.contentWindow === e.source) app = byId(id);
   if (!app && closing.has(e.source)) { // a minimised app flushing its last edits
-    const late = byId(closing.get(e.source));
+    const late = byId(closing.get(e.source).id);
     if (late && d.op === 'save') { (late.data ||= {})[String(d.args?.[0])] = d.args?.[1]; save(); }
     return;
   }
@@ -140,7 +140,13 @@ export function openApp(id) {
   const app = byId(id); if (!app) return;
   if (wins.has(id)) return focus(app);
   app.open = true;
-  mountWindow(app); mountFrame(app); renderOrb(app);
+  const back = [...closing.entries()].find(([, c]) => c.id === id);
+  if (back) { // reopened while still deflating: revive the same iframe so its unsaved edits are not forked
+    const [frame, c] = back;
+    clearTimeout(c.timer); closing.delete(frame);
+    c.w.el.classList.remove('closing'); wins.set(id, c.w); c.w.layout(); focus(app);
+  } else { mountWindow(app); mountFrame(app); }
+  renderOrb(app);
   snd.inflate(); fx.burst(app.x + app.w / 2, app.y + app.h / 2, { n: 18, speed: 240, hue: app.hue, ring: 40 });
   emit('opened', app); save();
 }
@@ -150,9 +156,9 @@ export function closeApp(id, silent) {
   wins.delete(id);
   w.el.classList.add('closing');
   const frame = w.iframe?.contentWindow;
-  if (frame) closing.set(frame, id);
   // keep the (invisible) iframe alive past typical input debounces so pending bubble.save calls are not lost
-  setTimeout(() => { w.el.remove(); if (frame) closing.delete(frame); }, 1500);
+  const timer = setTimeout(() => { w.el.remove(); if (frame) closing.delete(frame); }, 1500);
+  if (frame) closing.set(frame, { id, w, timer });
   if (app) { app.open = false; renderOrb(app); if (!silent) snd.deflate(); save(); }
 }
 
@@ -221,7 +227,7 @@ async function generate(app, kind, prompt, label, image) {
   try {
     const text = await ask(kind, prompt, { model: state.settings.model, image, signal: app.abort.signal, onDelta: (_, full) => gest.code(full) });
     const parsed = parseApp(text);
-    if (!byId(app.id)) return;
+    if (!byId(app.id)) return gest.done();
     app.prevHtml = app.building ? null : app.html;
     app.prevTrusted = !!app.trusted; // trust belongs to the exact HTML it was granted for
     Object.assign(app, { title: parsed.title, emoji: parsed.emoji, hue: parsed.hue, html: parsed.html, building: false, trusted: false });
@@ -232,7 +238,7 @@ async function generate(app, kind, prompt, label, image) {
     save();
     return true;
   } catch (e) {
-    if (e.name === 'AbortError' || !byId(app.id)) return;
+    if (e.name === 'AbortError' || !byId(app.id)) return gest.done(); // cancelled: still stop the vortex and ticker
     gest.fail(e.message, () => generate(app, kind, prompt, label, image));
   }
 }

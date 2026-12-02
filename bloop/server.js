@@ -101,7 +101,7 @@ function streamClaude({ kind, prompt, model, image }, res, req) {
       if (ev && ev.type === 'content_block_start' && ev.content_block && ev.content_block.type === 'tool_use' && wrote) res.write('[[bloop-reset]]');
       if (ev && ev.type === 'content_block_delta' && ev.delta && ev.delta.type === 'text_delta') {
         wrote = true; res.write(ev.delta.text);
-      } else if (msg.type === 'result' && msg.is_error && !wrote) {
+      } else if (msg.type === 'result' && msg.is_error) { // even after partial output: half an app must not pass as a whole one
         res.write('[[bloop-error]] ' + (msg.result || 'the model returned an error'));
       }
     }
@@ -109,7 +109,7 @@ function streamClaude({ kind, prompt, model, image }, res, req) {
   child.stderr.on('data', (d) => { stderr += d; });
   child.on('error', (e) => { res.end('[[bloop-error]] ' + e.message); });
   child.on('close', (code) => {
-    if (code !== 0 && !wrote) res.write('[[bloop-error]] claude exited ' + code + ': ' + stderr.slice(-300));
+    if (code !== 0) res.write('[[bloop-error]] claude exited ' + code + ': ' + stderr.slice(-300));
     res.end();
   });
   res.on('close', () => { if (child.exitCode === null) child.kill(); }); // browser aborted
