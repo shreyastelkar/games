@@ -132,7 +132,7 @@ html.overlay .win:not(.hot) .body::after { content: ""; position: absolute; inse
   -webkit-mask: linear-gradient(#000 0 0) content-box, linear-gradient(#000 0 0); -webkit-mask-composite: xor; mask-composite: exclude; opacity: .55; transition: opacity .3s; }
 .win.focus::before { opacity: 1; }
 .win.focus { box-shadow: 0 30px 90px rgba(0, 0, 20, .55), 0 0 60px hsla(var(--h), 90%, 60%, .18), inset 0 1px 0 rgba(255, 255, 255, .25); }
-.win.closing { animation: deflate .3s ease-in forwards; }
+.win.closing { animation: deflate .3s ease-in forwards; pointer-events: none; }
 .win .bar { display: flex; align-items: center; gap: 8px; padding: 10px 12px 8px 16px; cursor: grab; flex: none; touch-action: none; }
 .win .bar .t { flex: 1; font-weight: 700; font-size: 13.5px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .win .bar button { width: 26px; height: 26px; border-radius: 50%; border: 0; cursor: pointer; font-size: 12px; background: rgba(255, 255, 255, .13); transition: transform .25s var(--spring), background .2s; display: grid; place-items: center; }

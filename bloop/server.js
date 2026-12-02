@@ -209,11 +209,17 @@ const server = http.createServer(async (req, res) => {
       return res.end(fs.existsSync(STATE_FILE) ? fs.readFileSync(STATE_FILE) : 'null');
     }
     if (p === '/api/state' && req.method === 'PUT') {
-      const body = await readBody(req, 2e7);
-      JSON.parse(body);
-      fs.writeFileSync(STATE_FILE + '.tmp', body);
+      // Optimistic concurrency: a session may only save on top of the revision it loaded,
+      // so a stale second window cannot silently replace newer apps, pets and notes.
+      const next = JSON.parse(await readBody(req, 2e7));
+      if (next === null) { fs.rmSync(STATE_FILE, { force: true }); res.writeHead(204); return res.end(); } // explicit "start fresh"
+      let current = 0;
+      try { current = JSON.parse(fs.readFileSync(STATE_FILE, 'utf8')).rev || 0; } catch { /* no state yet */ }
+      if ((next.rev || 0) !== current) { res.writeHead(409, { 'Content-Type': 'application/json' }); return res.end(JSON.stringify({ rev: current })); }
+      next.rev = current + 1;
+      fs.writeFileSync(STATE_FILE + '.tmp', JSON.stringify(next));
       fs.renameSync(STATE_FILE + '.tmp', STATE_FILE);
-      res.writeHead(204); return res.end();
+      res.writeHead(200, { 'Content-Type': 'application/json' }); return res.end(JSON.stringify({ rev: next.rev }));
     }
     if (p.startsWith('/api/sys/') && req.method === 'GET') {
       res.writeHead(200, { 'Content-Type': 'application/json', 'Cache-Control': 'no-store' });

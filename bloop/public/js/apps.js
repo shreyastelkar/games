@@ -7,6 +7,7 @@ import * as snd from './sound.js';
 
 const orbsEl = document.getElementById('orbs'), winsEl = document.getElementById('wins');
 const wins = new Map(); // app.id -> { el, iframe }
+const closing = new Map(); // iframe window -> app.id, for a moment after minimising, so debounced saves still land
 let zTop = 10;
 const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
 const byId = (id) => state.apps.find((a) => a.id === id);
@@ -33,6 +34,11 @@ addEventListener('message', async (e) => {
   if (!d || !d.bloop) return;
   let app = null;
   for (const [id, w] of wins) if (w.iframe && w.iframe.contentWindow === e.source) app = byId(id);
+  if (!app && closing.has(e.source)) { // a minimised app flushing its last edits
+    const late = byId(closing.get(e.source));
+    if (late && d.op === 'save') { (late.data ||= {})[String(d.args?.[0])] = d.args?.[1]; save(); }
+    return;
+  }
   if (!app) return;
   let value = null;
   const [a, b] = d.args || [];
@@ -143,7 +149,10 @@ export function closeApp(id, silent) {
   const app = byId(id), w = wins.get(id); if (!w) return;
   wins.delete(id);
   w.el.classList.add('closing');
-  setTimeout(() => w.el.remove(), 300);
+  const frame = w.iframe?.contentWindow;
+  if (frame) closing.set(frame, id);
+  // keep the (invisible) iframe alive past typical input debounces so pending bubble.save calls are not lost
+  setTimeout(() => { w.el.remove(); if (frame) closing.delete(frame); }, 1500);
   if (app) { app.open = false; renderOrb(app); if (!silent) snd.deflate(); save(); }
 }
 

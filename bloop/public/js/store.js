@@ -1,5 +1,6 @@
 // Desktop state, persistence, and a tiny event bus.
 export const state = {
+  rev: 0,
   apps: [], pets: [],
   theme: { name: 'lagoon dusk', c1: '#0d1036', c2: '#1b6b97', c3: '#e889cf' },
   settings: { chatty: 1, model: 'sonnet', density: 48, sound: true, voice: 0, aware: 1 },
@@ -8,14 +9,28 @@ export const state = {
   seeded: false,
 };
 
-let timer = null, loaded = false; // never save until the saved state was actually read: a failed read must not overwrite it
+let timer = null, loaded = false, saving = false, dirty = false;
+// Never save until the saved state was actually read (a failed read must not overwrite it), and never
+// on top of a revision this session did not load (another window changed the desktop).
 export function save() {
   if (!loaded) return;
   clearTimeout(timer);
-  timer = setTimeout(() => {
+  timer = setTimeout(flush, 400);
+}
+async function flush() {
+  if (!loaded) return;
+  if (saving) { dirty = true; return; }
+  saving = true; dirty = false;
+  try {
     const snapshot = { ...state, apps: state.apps.filter((a) => !a.building).map(({ abort, ...a }) => a) };
-    fetch('/api/state', { method: 'PUT', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(snapshot) }).catch(() => {});
-  }, 400);
+    const res = await fetch('/api/state', { method: 'PUT', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(snapshot) });
+    if (res.status === 409) {
+      loaded = false; // stale session: stop writing for good
+      emit('toast', { text: 'This desktop was changed in another Bloop window, so this one has stopped saving. Reload it to pick up the latest.', kind: 'bad', ttl: 600000 });
+    } else if (res.ok) state.rev = (await res.json()).rev;
+  } catch { /* server unreachable: the next save retries */ }
+  saving = false;
+  if (dirty) save();
 }
 export async function load() {
   let err;
