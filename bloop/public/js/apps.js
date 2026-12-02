@@ -37,7 +37,11 @@ addEventListener('message', async (e) => {
   if (!app) return;
   let value = null;
   const [a, b] = d.args || [];
-  if (d.op === 'save') { (app.data ||= {})[String(a)] = b; save(); }
+  if (d.op === 'save') {
+    // Store only what survives JSON (and is not huge): one app's odd value must not break saving for the whole desktop.
+    try { const j = JSON.stringify(b); if (j === undefined || j.length > 2e6) throw 0; (app.data ||= {})[String(a)] = JSON.parse(j); save(); value = true; }
+    catch { value = false; }
+  }
   else if (d.op === 'load') value = app.data?.[String(a)] ?? null;
   else if (d.op === 'say') emit('app-say', { app, text: String(a).slice(0, 240) });
   else if (d.op === 'title') { app.title = String(a).slice(0, 60); wins.get(app.id).el.querySelector('.t').textContent = app.title; renderOrb(app); save(); }
