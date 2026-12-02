@@ -13,7 +13,7 @@ small{color:var(--dim);font-size:11px;text-align:right;padding-right:6px}
 const t=document.getElementById('t'),s=document.getElementById('s');let h;
 bubble.load('text').then(v=>{if(v)t.value=v;count()});
 function count(){const w=t.value.trim()?t.value.trim().split(/\\s+/).length:0;s.textContent=w+' word'+(w===1?'':'s')+' · saved'}
-t.addEventListener('input',()=>{s.textContent='…';clearTimeout(h);h=setTimeout(()=>{bubble.save('text',t.value);count()},350)});
+t.addEventListener('input',()=>{bubble.save('text',t.value);count()});
 </script></body></html>`,
   },
   {
