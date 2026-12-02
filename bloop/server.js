@@ -212,9 +212,9 @@ async function sysInfo(name) {
 }
 
 const server = http.createServer(async (req, res) => {
-  const url = new URL(req.url, 'http://x');
-  const p = url.pathname;
   try {
+    let p;
+    try { p = new URL(req.url, 'http://x').pathname; } catch { res.writeHead(400); return res.end('bad url'); }
     // Local-only app: refuse cross-site requests so a random web page can't drive the CLI.
     const origin = req.headers.origin;
     // Only Bloop's own page (exact port) may call the API: another local dev server must not be able to spend the user's Claude usage.
@@ -241,7 +241,7 @@ const server = http.createServer(async (req, res) => {
       // A session whose previous write landed but whose reply was lost retries from one revision back: that is its own write, not a conflict.
       const ownRetry = next.writer && next.writer === lastWriter && (next.rev || 0) === current - 1;
       if ((next.rev || 0) !== current && !ownRetry) { res.writeHead(409, { 'Content-Type': 'application/json' }); return res.end(JSON.stringify({ rev: current })); }
-      next.rev = current + 1;
+      next.rev = ownRetry ? current : current + 1; // a retry rewrites the same revision, however many times its reply is lost
       fs.writeFileSync(STATE_FILE + '.tmp', JSON.stringify(next));
       fs.renameSync(STATE_FILE + '.tmp', STATE_FILE);
       res.writeHead(200, { 'Content-Type': 'application/json' }); return res.end(JSON.stringify({ rev: next.rev }));
