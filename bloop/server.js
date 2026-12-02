@@ -94,6 +94,7 @@ function streamClaude({ kind, prompt, model, image }, res, req) {
   const child = spawn(CLAUDE_BIN, args, { cwd: SANDBOX, stdio: ['pipe', 'pipe', 'pipe'] });
   res.writeHead(200, { 'Content-Type': 'text/plain; charset=utf-8', 'Cache-Control': 'no-store', 'X-Accel-Buffering': 'no' });
   let buf = '', stderr = '', wrote = false;
+  child.stdout.setEncoding('utf8');
   child.stdout.on('data', (chunk) => {
     buf += chunk;
     let i;
@@ -139,6 +140,7 @@ function serveFile(base, rel, res) {
 function readBody(req, limit = 4e6) {
   return new Promise((resolve, reject) => {
     let body = '';
+    req.setEncoding('utf8'); // decode as a stream so a multibyte character split across chunks survives
     req.on('data', (c) => { body += c; if (body.length > limit) { reject(new Error('too large')); req.destroy(); } });
     req.on('end', () => resolve(body));
     req.on('error', reject);

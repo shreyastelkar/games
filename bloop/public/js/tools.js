@@ -124,7 +124,7 @@ load();setInterval(load,2000);addEventListener('resize',plot);`),
 <div class="grow card" style="padding:0"><table><thead><tr><th>repo</th><th>branch</th><th>changes</th><th>↑↓</th></tr></thead><tbody id="tb"></tbody></table></div>`,
     `let rows=[];const q=$('q');function draw(){const f=q.value.toLowerCase();const r=rows.filter(x=>!f||(x.name+' '+x.branch).toLowerCase().includes(f));
 $('tb').innerHTML=r.map((x,i)=>'<tr data-i="'+rows.indexOf(x)+'"><td>'+esc(x.name)+'</td><td class="mono br">'+esc(x.branch)+'</td><td class="mono '+(x.dirty?'d':'c')+'">'+(x.dirty?x.dirty+' file'+(x.dirty>1?'s':''):'clean')+'</td><td class="mono">'+(x.ahead?'<span class=ok>↑'+x.ahead+'</span> ':'')+(x.behind?'<span class=bad>↓'+x.behind+'</span>':'')+(!x.ahead&&!x.behind?'<span class=c>–</span>':'')+'</td></tr>').join('')||'<tr><td colspan=4 class=dim>no repos found</td></tr>';
-document.querySelectorAll('tbody tr[data-i]').forEach(t=>t.onclick=()=>{const x=rows[t.dataset.i];copy('cd '+x.path,'“cd '+x.path+'”')})}
+document.querySelectorAll('tbody tr[data-i]').forEach(t=>t.onclick=()=>{const x=rows[t.dataset.i];copy("cd '"+x.path.replace(/'/g,"'\\\\''")+"'",'“cd '+x.path+'”')})}
 async function load(){say('scanning…');const d=await bubble.sys('git');if(!d){say('could not scan','bad');return}rows=d.repos;draw();const dirty=rows.filter(x=>x.dirty).length,un=rows.filter(x=>x.ahead).length;
 say(rows.length+' repos in '+d.root+' · '+dirty+' with uncommitted work · '+un+' with unpushed commits · click to copy cd')}
 q.oninput=draw;$('rf').onclick=load;load();setInterval(load,60000);`),
