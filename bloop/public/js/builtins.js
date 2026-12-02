@@ -27,13 +27,13 @@ button{margin-top:18px;border:1px solid var(--line);background:var(--soft);color
 p{color:var(--dim);font-size:12px;margin:10px 0 0}
 </style></head><body><div><div class="o" id="o">ready</div><button id="b">Begin</button><p id="p">4 in · 4 hold · 6 out</p></div>
 <script>
-const o=document.getElementById('o'),b=document.getElementById('b'),p=document.getElementById('p');let run=false,n=0,total=0;
+const o=document.getElementById('o'),b=document.getElementById('b'),p=document.getElementById('p');let run=false,n=0,total=0,gen=0;
 bubble.load('total').then(v=>{total=v||0;if(total)p.textContent=total+' calm breaths so far'});
 const wait=ms=>new Promise(r=>setTimeout(r,ms));
-async function loop(){while(run){o.style.transitionDuration='4s';o.style.transform='scale(1.45)';o.textContent='in';await wait(4000);if(!run)break;
-o.textContent='hold';await wait(4000);if(!run)break;o.style.transitionDuration='6s';o.style.transform='scale(1)';o.textContent='out';await wait(6000);
+async function loop(){const me=++gen;const run_=()=>run&&me===gen;while(run_()){o.style.transitionDuration='4s';o.style.transform='scale(1.45)';o.textContent='in';await wait(4000);if(!run_())break;
+o.textContent='hold';await wait(4000);if(!run_())break;o.style.transitionDuration='6s';o.style.transform='scale(1)';o.textContent='out';await wait(6000);if(me!==gen)return;
 n++;total++;bubble.save('total',total);p.textContent=n+' this session · '+total+' total';if(n===5){bubble.pop();bubble.say('Five slow breaths. Your shoulders just dropped an inch.')}}
-o.style.transform='scale(1)';o.textContent='ready'}
+if(me!==gen)return;o.style.transform='scale(1)';o.textContent='ready'}
 b.onclick=()=>{run=!run;b.textContent=run?'Pause':'Begin';if(run)loop()};
 </script></body></html>`,
   },

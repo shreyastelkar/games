@@ -255,7 +255,7 @@ function initOverlay() {
     root.classList.toggle('summon', v);
     fx.setVeil(v ? 0.28 : 0); fx.look.bubbleAlpha = v ? 1 : 0.85;
     if (v) { snd.inflate(); setTimeout(() => $('#prompt-input').focus(), 60); }
-    else { closeWish(); $('#settings').hidden = true; document.activeElement?.blur?.(); ignoring = false; }
+    else { closeWish(); $('#settings').hidden = true; document.activeElement?.blur?.(); ignoring = true; } // the shell just went click-through; the next mouse move re-probes
   });
   native.onCommand((c) => {
     if (c === 'hatch') openWish({ mode: 'pet' });
