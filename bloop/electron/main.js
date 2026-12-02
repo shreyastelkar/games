@@ -1,6 +1,6 @@
 // Bloop as a desktop overlay: one transparent, always-on-top, click-through window over the real desktop.
 // Empty space passes clicks to whatever is underneath; pets, orbs, and bubble windows are interactive.
-const { app, BrowserWindow, globalShortcut, ipcMain, screen, Tray, Menu, nativeImage, powerMonitor, clipboard, Notification, systemPreferences, desktopCapturer, shell } = require('electron');
+const { app, session, BrowserWindow, globalShortcut, ipcMain, screen, Tray, Menu, nativeImage, powerMonitor, clipboard, Notification, systemPreferences, desktopCapturer, shell } = require('electron');
 const fs = require('fs');
 const { execFile } = require('child_process');
 const path = require('path');
@@ -106,6 +106,15 @@ async function senseContext() {
 
 app.whenReady().then(() => {
   app.dock?.hide();
+  // Enforced by the shell, outside any generated document: nothing in this window may talk to anything
+  // but Bloop's own local server, and no frame may navigate away.
+  const own = [`http://127.0.0.1:${PORT}/`, `http://localhost:${PORT}/`];
+  const local = (u) => own.some((o) => u.startsWith(o)) || /^(data|blob|about|devtools|chrome-extension):/.test(u);
+  session.defaultSession.webRequest.onBeforeRequest((d, cb) => cb({ cancel: !local(d.url) }));
+  app.on('web-contents-created', (_, wc) => {
+    wc.on('will-frame-navigate', (e) => { if (!local(e.url)) e.preventDefault(); });
+    wc.setWindowOpenHandler(() => ({ action: 'deny' }));
+  });
   createWindow(); buildTray();
   globalShortcut.register(HOTKEY, () => setSummon(!summoned));
   ipcMain.on('ignore', (_, v) => { if (!summoned) setIgnore(!!v); });

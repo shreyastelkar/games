@@ -43,11 +43,19 @@ bubble.load('in').then(v=>{if(v){inp.value=v;parse()}});`),
 #out{white-space:pre-wrap;word-break:break-word}#fl{width:70px}`,
     `<div class="row"><span class="dim mono">/</span><input id="re" placeholder="(\\w+)@(\\w+)\\.com" spellcheck="false"><span class="dim mono">/</span><input id="fl" value="g" spellcheck="false"></div>
 <textarea id="txt" rows="5" placeholder="Text to test against…" spellcheck="false"></textarea><div id="st"></div><div id="out" class="grow mono card"></div><div id="grp" class="mono dim" style="max-height:30%;overflow:auto"></div>`,
-    `const re=$('re'),fl=$('fl'),txt=$('txt');function run(){const t=txt.value;$('grp').innerHTML='';if(!re.value){$('out').textContent=t;say('');return}
-let r;try{r=new RegExp(re.value,fl.value.includes('g')?fl.value:fl.value+'g')}catch(e){say(e.message,'bad');$('out').textContent=t;return}
-let html='',last=0,n=0,it=0,m,g=[];while(it++<200000&&(m=r.exec(t))&&n<2000){if(m[0]===''){r.lastIndex+=(r.unicode||r.unicodeSets)&&t.codePointAt(r.lastIndex)>0xffff?2:1;continue}html+=esc(t.slice(last,m.index))+'<mark>'+esc(m[0])+'</mark>';last=m.index+m[0].length;n++;
-if(m.length>1&&g.length<40)g.push('<span class=acc>#'+n+'</span> '+m.slice(1).map((x,i)=>'<span class=dim>$'+(i+1)+'=</span>'+esc(x??'∅')).join('  '))}
-$('out').innerHTML=html+esc(t.slice(last));$('grp').innerHTML=g.join('<br>');say(n+' match'+(n===1?'':'es'),n?'ok':'');bubble.save('s',{re:re.value,fl:fl.value,txt:t.slice(0,50000)})}
+    `const re=$('re'),fl=$('fl'),txt=$('txt');
+// Matching runs in a worker that is killed after 1s, so a catastrophically backtracking pattern cannot freeze the tool.
+const src='onmessage=e=>{const{p,f,t}=e.data;let r;try{r=new RegExp(p,f.includes("g")?f:f+"g")}catch(x){postMessage({err:x.message});return}const ms=[];let m,it=0;while(it++<200000&&(m=r.exec(t))&&ms.length<2000){if(m[0]===""){r.lastIndex+=(r.unicode||r.unicodeSets)&&t.codePointAt(r.lastIndex)>65535?2:1;continue}ms.push({i:m.index,s:m[0],g:m.slice(1)})}postMessage({ms})}';
+const url=URL.createObjectURL(new Blob([src],{type:'text/javascript'}));let w=null,timer,seq=0;
+function run(){const t=txt.value;$('grp').innerHTML='';bubble.save('s',{re:re.value,fl:fl.value,txt:t.slice(0,50000)});if(w){w.terminate();w=null}clearTimeout(timer);const me=++seq;
+if(!re.value){$('out').textContent=t;say('');return}
+w=new Worker(url);timer=setTimeout(()=>{if(me!==seq)return;w.terminate();w=null;$('out').textContent=t;say('stopped after 1s: this pattern backtracks catastrophically on this text','bad')},1000);
+w.onerror=()=>{if(me!==seq)return;clearTimeout(timer);$('out').textContent=t;say('could not run the pattern','bad')};
+w.onmessage=e=>{if(me!==seq)return;clearTimeout(timer);const d=e.data;if(d.err){say(d.err,'bad');$('out').textContent=t;return}
+let html='',last=0;const g=[];d.ms.forEach((m,n)=>{html+=esc(t.slice(last,m.i))+'<mark>'+esc(m.s)+'</mark>';last=m.i+m.s.length;
+if(m.g.length&&g.length<40)g.push('<span class=acc>#'+(n+1)+'</span> '+m.g.map((x,i)=>'<span class=dim>$'+(i+1)+'=</span>'+esc(x??'∅')).join('  '))});
+$('out').innerHTML=html+esc(t.slice(last));$('grp').innerHTML=g.join('<br>');const n=d.ms.length;say(n+' match'+(n===1?'':'es'),n?'ok':'')};
+w.postMessage({p:re.value,f:fl.value,t})}
 [re,fl,txt].forEach(e=>e.oninput=run);bubble.load('s').then(s=>{if(s){re.value=s.re;fl.value=s.fl;txt.value=s.txt}run()});`),
   },
   {

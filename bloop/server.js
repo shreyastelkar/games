@@ -123,7 +123,11 @@ function serveFile(base, rel, res) {
   if (!file.startsWith(base + path.sep)) { res.writeHead(403); return res.end(); }
   fs.readFile(file, (err, data) => {
     if (err) { res.writeHead(404); return res.end('not found'); }
-    res.writeHead(200, { 'Content-Type': MIME[path.extname(file)] || 'application/octet-stream', 'Cache-Control': 'no-cache' });
+    const headers = { 'Content-Type': MIME[path.extname(file)] || 'application/octet-stream', 'Cache-Control': 'no-cache' };
+    // App iframes are srcdoc documents. frame-src stops one from navigating itself to an outside URL (which would
+    // carry its saved data out in the query string); the in-document CSP already blocks every other request.
+    if (path.extname(file) === '.html') headers['Content-Security-Policy'] = "frame-src 'self'; object-src 'none'; base-uri 'self'";
+    res.writeHead(200, headers);
     res.end(data);
   });
 }
