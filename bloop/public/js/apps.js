@@ -24,10 +24,9 @@ addEventListener('pointerdown',()=>call('focus',[]),true);
 <style>:root{--ink:#eef4ff;--dim:rgba(238,244,255,.6);--soft:rgba(255,255,255,.1);--line:rgba(255,255,255,.18);--accent:hsl(${app.hue} 95% 72%);--accent2:hsl(${(app.hue + 70) % 360} 95% 74%);color-scheme:dark}
 *{box-sizing:border-box}html,body{margin:0;height:100%;background:transparent;color:var(--ink);font-family:ui-rounded,"SF Pro Rounded",system-ui,sans-serif;overflow-x:hidden}
 ::-webkit-scrollbar{width:8px}::-webkit-scrollbar-thumb{background:rgba(255,255,255,.2);border-radius:8px}</style>`;
-  const html = app.html;
-  const i = html.search(/<head[^>]*>/i);
-  if (i >= 0) { const end = html.indexOf('>', i) + 1; return html.slice(0, end) + sdk + html.slice(end); }
-  return sdk + html;
+  // The policy and SDK go in a trusted prefix, before any generated markup, so the document cannot hide them
+  // (for example inside a comment) or run anything ahead of them.
+  return '<!doctype html>' + sdk + app.html;
 }
 
 addEventListener('message', async (e) => {

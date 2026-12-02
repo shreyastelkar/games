@@ -67,7 +67,7 @@ w.postMessage({p:re.value,f:fl.value,t})}
 function rel(ms){const d=ms-Date.now(),a=Math.abs(d),u=[[31536e6,'year'],[2592e6,'month'],[864e5,'day'],[36e5,'hour'],[6e4,'minute'],[1e3,'second']];for(const[n,l]of u)if(a>=n){const q=Math.round(a/n);return(d<0?'':'in ')+q+' '+l+(q>1?'s':'')+(d<0?' ago':'')}return'right now'}
 function run(){const t=inp.value.trim();let d;if(/^-?\\d+(\\.\\d+)?$/.test(t)){const n=+t;d=new Date(Math.abs(n)<1e11?n*1e3:Math.abs(n)<1e14?n:n/1e3)}else d=new Date(t);
 if(!t){$('out').innerHTML='';say('');return}if(isNaN(d)){$('out').innerHTML='';say('not a time I understand','bad');return}say(rel(+d),'ok');
-const rows=[['local',d.toLocaleString([], {dateStyle:'full',timeStyle:'long'})],['UTC',d.toUTCString()],['ISO',d.toISOString()],['epoch s',Math.floor(d/1e3)],['epoch ms',+d],['day of year',Math.ceil((d-new Date(d.getFullYear(),0,1))/864e5)],['week day',d.toLocaleDateString([], {weekday:'long'})]];
+const rows=[['local',d.toLocaleString([], {dateStyle:'full',timeStyle:'long'})],['UTC',d.toUTCString()],['ISO',d.toISOString()],['epoch s',Math.floor(d/1e3)],['epoch ms',+d],['day of year',Math.floor((Date.UTC(d.getFullYear(),d.getMonth(),d.getDate())-Date.UTC(d.getFullYear(),0,1))/864e5)+1],['week day',d.toLocaleDateString([], {weekday:'long'})]];
 $('out').innerHTML=rows.map(r=>'<span class=k>'+r[0]+'</span><span class=v>'+esc(r[1])+'</span>').join('');document.querySelectorAll('#out .v').forEach(e=>e.onclick=()=>copy(e.textContent));bubble.save('in',t)}
 inp.oninput=run;bubble.load('in').then(v=>{if(v){inp.value=v;run()}});`),
   },

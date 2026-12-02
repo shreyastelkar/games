@@ -9,18 +9,20 @@ export const state = {
   seeded: false,
 };
 
-let timer = null, loaded = false, saving = false, dirty = false;
+let timer = null, loaded = false, saving = false, dirty = false, pendingSince = 0;
 // Never save until the saved state was actually read (a failed read must not overwrite it), and never
 // on top of a revision this session did not load (another window changed the desktop).
 export function save() {
   if (!loaded) return;
+  // debounce, but never postpone a write more than 2s (an app saving every 100ms must not starve persistence)
+  pendingSince ||= Date.now();
   clearTimeout(timer);
-  timer = setTimeout(flush, 400);
+  timer = setTimeout(flush, Math.max(0, Math.min(400, pendingSince + 2000 - Date.now())));
 }
 async function flush() {
   if (!loaded) return;
   if (saving) { dirty = true; return; }
-  saving = true; dirty = false;
+  saving = true; dirty = false; pendingSince = 0;
   try {
     const snapshot = { ...state, apps: state.apps.filter((a) => !a.building).map(({ abort, ...a }) => a) };
     const res = await fetch('/api/state', { method: 'PUT', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(snapshot) });
