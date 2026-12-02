@@ -146,4 +146,14 @@ app.whenReady().then(() => {
 });
 app.on('second-instance', () => setSummon(true));
 app.on('window-all-closed', () => app.quit());
+// Let the page write its last edits before the process goes away (saves are debounced).
+let flushed = false;
+app.on('before-quit', (e) => {
+  if (flushed || !win || win.isDestroyed()) return;
+  e.preventDefault(); flushed = true;
+  Promise.race([
+    win.webContents.executeJavaScript('window.bloopFlush ? window.bloopFlush() : null').catch(() => {}),
+    new Promise((r) => setTimeout(r, 2500)),
+  ]).then(() => app.quit());
+});
 app.on('will-quit', () => globalShortcut.unregisterAll());

@@ -85,7 +85,7 @@ function streamClaude({ kind, prompt, model, image }, res, req) {
     prompt = `The user selected a region of their screen with the mouse. It is saved as the image file ${imgFile}. Read that image file first (say nothing before reading it), then do the task.\n\n${prompt}`;
   }
   const useModel = MODELS.has(model) ? model : fallback;
-  const args = ['-p', '--model', useModel, '--tools', imgFile ? 'Read' : '', ...(imgFile ? ['--allowedTools', 'Read'] : []), '--setting-sources', '', '--strict-mcp-config',
+  const args = ['-p', '--model', useModel, '--tools', imgFile ? 'Read' : '', ...(imgFile ? ['--allowedTools', `Read(/${imgFile})`] : []), // exactly this one capture: text inside a screenshot must not be able to talk the model into reading other files '--setting-sources', '', '--strict-mcp-config',
     '--system-prompt', system, '--output-format', 'stream-json', '--verbose', '--include-partial-messages'];
   const child = spawn(CLAUDE_BIN, args, { cwd: SANDBOX, stdio: ['pipe', 'pipe', 'pipe'] });
   res.writeHead(200, { 'Content-Type': 'text/plain; charset=utf-8', 'Cache-Control': 'no-store', 'X-Accel-Buffering': 'no' });

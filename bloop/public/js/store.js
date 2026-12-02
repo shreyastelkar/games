@@ -26,7 +26,8 @@ async function flush() {
   saving = true; dirty = false; pendingSince = 0;
   try {
     const snapshot = { ...state, writer: SID, apps: state.apps.filter((a) => !a.building).map(({ abort, generating, ...a }) => a) };
-    const res = await fetch('/api/state', { method: 'PUT', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(snapshot) });
+    const body = JSON.stringify(snapshot);
+    const res = await fetch('/api/state', { method: 'PUT', headers: { 'Content-Type': 'application/json' }, body, keepalive: body.length < 60000 });
     if (res.status === 409) {
       loaded = false; // stale session: stop writing for good
       emit('toast', { text: 'This desktop was changed in another Bloop window, so this one has stopped saving. Reload it to pick up the latest.', kind: 'bad', ttl: 600000 });
@@ -35,6 +36,14 @@ async function flush() {
   saving = false;
   if (dirty) save();
 }
+/** Write any pending changes now (used before quitting, so the last edits are not lost in the debounce). */
+export async function flushNow() {
+  clearTimeout(timer);
+  for (let i = 0; saving && i < 60; i++) await new Promise((r) => setTimeout(r, 50));
+  await flush();
+}
+addEventListener('pagehide', () => { clearTimeout(timer); flush(); });
+
 export async function load() {
   let err;
   for (let i = 0; i < 4; i++) {

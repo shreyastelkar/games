@@ -1,5 +1,5 @@
 // Bloop — boot, the prompt box, tooltips, gestures, overlay mode, settings.
-import { state, load, save, wipe, on, emit, copyText, notify } from './store.js';
+import { state, load, save, flushNow, wipe, on, emit, copyText, notify } from './store.js';
 import { TOOLS } from './tools.js';
 import * as fx from './scene.js';
 import * as snd from './sound.js';
@@ -319,5 +319,6 @@ function initHud() {
   initMind({ native: !!native });
   save();
   fetch('/api/health').then((r) => r.json()).then((h) => { if (!h.ai) tip('AI is offline: the `claude` CLI was not found. Bubbles and pets still work.', { kind: 'bad' }); }).catch(() => {});
-  window.bloop = { state, fx, route, prompt, tip, spawnTool, TOOLS }; // for tinkering in the console
+  window.bloop = { state, fx, route, prompt, tip, spawnTool, TOOLS };
+  window.bloopFlush = flushNow; // the desktop shell awaits this before quitting // for tinkering in the console
 })();
