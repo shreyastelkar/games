@@ -45,7 +45,7 @@ bubble.load('in').then(v=>{if(v){inp.value=v;parse()}});`),
 <textarea id="txt" rows="5" placeholder="Text to test against…" spellcheck="false"></textarea><div id="st"></div><div id="out" class="grow mono card"></div><div id="grp" class="mono dim" style="max-height:30%;overflow:auto"></div>`,
     `const re=$('re'),fl=$('fl'),txt=$('txt');function run(){const t=txt.value;$('grp').innerHTML='';if(!re.value){$('out').textContent=t;say('');return}
 let r;try{r=new RegExp(re.value,fl.value.includes('g')?fl.value:fl.value+'g')}catch(e){say(e.message,'bad');$('out').textContent=t;return}
-let html='',last=0,n=0,m,g=[];while((m=r.exec(t))&&n<2000){if(m[0]===''){r.lastIndex++;continue}html+=esc(t.slice(last,m.index))+'<mark>'+esc(m[0])+'</mark>';last=m.index+m[0].length;n++;
+let html='',last=0,n=0,it=0,m,g=[];while(it++<200000&&(m=r.exec(t))&&n<2000){if(m[0]===''){r.lastIndex+=(r.unicode||r.unicodeSets)&&t.codePointAt(r.lastIndex)>0xffff?2:1;continue}html+=esc(t.slice(last,m.index))+'<mark>'+esc(m[0])+'</mark>';last=m.index+m[0].length;n++;
 if(m.length>1&&g.length<40)g.push('<span class=acc>#'+n+'</span> '+m.slice(1).map((x,i)=>'<span class=dim>$'+(i+1)+'=</span>'+esc(x??'∅')).join('  '))}
 $('out').innerHTML=html+esc(t.slice(last));$('grp').innerHTML=g.join('<br>');say(n+' match'+(n===1?'':'es'),n?'ok':'');bubble.save('s',{re:re.value,fl:fl.value,txt:t.slice(0,50000)})}
 [re,fl,txt].forEach(e=>e.oninput=run);bubble.load('s').then(s=>{if(s){re.value=s.re;fl.value=s.fl;txt.value=s.txt}run()});`),

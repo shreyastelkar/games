@@ -292,7 +292,14 @@ function initHud() {
 
 // ---------- boot ----------
 (async function boot() {
-  await load();
+  try { await load(); } catch (e) {
+    // Do not start on defaults: the next save would replace the user's apps, pets and notes.
+    const el = document.createElement('div');
+    el.className = 'glass'; el.style.cssText = 'position:fixed;left:50%;bottom:24px;transform:translateX(-50%);padding:12px 18px;border-radius:16px;font-size:13px;z-index:99';
+    el.textContent = 'Bloop could not read its saved desktop, so it did not start (nothing was overwritten). Restart Bloop to try again.';
+    document.body.append(el);
+    return;
+  }
   const firstRun = !state.seeded;
   if (native && ![0, 6, 18, 48].includes(state.settings.density)) state.settings.density = 6;
   fx.init();

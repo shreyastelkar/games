@@ -8,8 +8,9 @@ export const state = {
   seeded: false,
 };
 
-let timer = null;
+let timer = null, loaded = false; // never save until the saved state was actually read: a failed read must not overwrite it
 export function save() {
+  if (!loaded) return;
   clearTimeout(timer);
   timer = setTimeout(() => {
     const snapshot = { ...state, apps: state.apps.filter((a) => !a.building).map(({ abort, ...a }) => a) };
@@ -17,12 +18,18 @@ export function save() {
   }, 400);
 }
 export async function load() {
-  try {
-    const s = await (await fetch('/api/state')).json();
-    if (s) {
-      Object.assign(state, s, { settings: { ...state.settings, ...s.settings }, stats: { ...state.stats, ...s.stats } });
-    }
-  } catch { /* first run or server hiccup: start fresh */ }
+  let err;
+  for (let i = 0; i < 4; i++) {
+    try {
+      const res = await fetch('/api/state');
+      if (!res.ok) throw new Error('state read failed: ' + res.status);
+      const s = await res.json(); // null on a genuine first run
+      if (s) Object.assign(state, s, { settings: { ...state.settings, ...s.settings }, stats: { ...state.stats, ...s.stats } });
+      loaded = true;
+      return;
+    } catch (e) { err = e; await new Promise((r) => setTimeout(r, 600)); }
+  }
+  throw err;
 }
 export async function wipe() {
   await fetch('/api/state', { method: 'PUT', headers: { 'Content-Type': 'application/json' }, body: 'null' });

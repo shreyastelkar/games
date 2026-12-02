@@ -32,7 +32,7 @@ function checkReminders() {
 
 /** Two pets talk to each other while you work. */
 async function banter() {
-  if (busy || document.hidden || state.pets.length < 2) return;
+  if (!state.settings.chatty || busy || document.hidden || state.pets.length < 2) return;
   busy = true; lastWhisper = Date.now();
   try {
     const cast = state.pets.slice(0, 3);

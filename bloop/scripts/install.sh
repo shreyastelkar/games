@@ -5,6 +5,7 @@ DIR="$(cd "$(dirname "$0")/.." && pwd)"
 PLIST="$HOME/Library/LaunchAgents/com.bloop.desktop.plist"
 ELECTRON="$DIR/node_modules/electron/dist/Electron.app/Contents/MacOS/Electron"
 [ -x "$ELECTRON" ] || { echo "Electron missing: run npm install in $DIR"; exit 1; }
+mkdir -p "$HOME/Library/LaunchAgents" "$DIR/data"
 cat > "$PLIST" <<PL
 <?xml version="1.0" encoding="UTF-8"?>
 <!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
