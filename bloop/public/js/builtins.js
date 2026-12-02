@@ -31,7 +31,7 @@ const o=document.getElementById('o'),b=document.getElementById('b'),p=document.g
 bubble.load('total').then(v=>{total=v||0;if(total)p.textContent=total+' calm breaths so far'});
 const wait=ms=>new Promise(r=>setTimeout(r,ms));
 async function loop(){const me=++gen;const run_=()=>run&&me===gen;while(run_()){o.style.transitionDuration='4s';o.style.transform='scale(1.45)';o.textContent='in';await wait(4000);if(!run_())break;
-o.textContent='hold';await wait(4000);if(!run_())break;o.style.transitionDuration='6s';o.style.transform='scale(1)';o.textContent='out';await wait(6000);if(me!==gen)return;
+o.textContent='hold';await wait(4000);if(!run_())break;o.style.transitionDuration='6s';o.style.transform='scale(1)';o.textContent='out';await wait(6000);if(me!==gen)return;if(!run)break;
 n++;total++;bubble.save('total',total);p.textContent=n+' this session · '+total+' total';if(n===5){bubble.pop();bubble.say('Five slow breaths. Your shoulders just dropped an inch.')}}
 if(me!==gen)return;o.style.transform='scale(1)';o.textContent='ready'}
 b.onclick=()=>{run=!run;b.textContent=run?'Pause':'Begin';if(run)loop()};
