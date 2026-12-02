@@ -217,6 +217,11 @@ function showGest(app, label) {
 }
 
 async function generate(app, kind, prompt, label, image) {
+  if (app.generating) return; // one build/reshape at a time per app, so an older result can never land on top of a newer one
+  app.generating = true;
+  try { return await generateOnce(app, kind, prompt, label, image); } finally { app.generating = false; }
+}
+async function generateOnce(app, kind, prompt, label, image) {
   const gest = showGest(app, label);
   app.abort = new AbortController();
   try {
@@ -234,7 +239,7 @@ async function generate(app, kind, prompt, label, image) {
     return true;
   } catch (e) {
     if (e.name === 'AbortError' || !byId(app.id)) return gest.done(); // cancelled: still stop the vortex and ticker
-    gest.fail(e.message, () => generate(app, kind, prompt, label, image));
+    gest.fail(e.message, () => setTimeout(() => generate(app, kind, prompt, label, image)));
   }
 }
 
@@ -252,7 +257,7 @@ export async function buildApp(wish, rect, opts = '') {
 }
 
 function toggleRemix(app) {
-  const w = wins.get(app.id); if (!w || app.building) return;
+  const w = wins.get(app.id); if (!w || app.building || app.generating) return;
   const old = w.el.querySelector('.remix');
   if (old) return old.remove();
   const row = document.createElement('div');
@@ -305,7 +310,7 @@ export function drag(el, { start, move, end, ignore }) {
 }
 
 export function initApps() {
-  for (const app of state.apps) { app.building = false; renderOrb(app); }
+  for (const app of state.apps) { app.building = false; app.generating = false; renderOrb(app); }
   for (const app of state.apps.filter((a) => a.open)) { app.open = false; openApp(app.id); }
   addEventListener('resize', () => { for (const [, w] of wins) w.layout(); });
 }

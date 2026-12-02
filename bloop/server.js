@@ -226,13 +226,15 @@ const server = http.createServer(async (req, res) => {
       // Optimistic concurrency: a session may only save on top of the revision it loaded,
       // so a stale second window cannot silently replace newer apps, pets and notes.
       const next = JSON.parse(await readBody(req, 2e7));
-      let current = 0;
-      try { current = JSON.parse(fs.readFileSync(STATE_FILE, 'utf8')).rev || 0; } catch { /* no state yet */ }
+      let current = 0, lastWriter = null;
+      try { const cur = JSON.parse(fs.readFileSync(STATE_FILE, 'utf8')); current = cur.rev || 0; lastWriter = cur.writer || null; } catch { /* no state yet */ }
       if (next === null) { // explicit "start fresh": keep the revision counter moving so stale windows still get a 409
         fs.writeFileSync(STATE_FILE, JSON.stringify({ fresh: true, rev: current + 1 }));
         res.writeHead(204); return res.end();
       }
-      if ((next.rev || 0) !== current) { res.writeHead(409, { 'Content-Type': 'application/json' }); return res.end(JSON.stringify({ rev: current })); }
+      // A session whose previous write landed but whose reply was lost retries from one revision back: that is its own write, not a conflict.
+      const ownRetry = next.writer && next.writer === lastWriter && (next.rev || 0) === current - 1;
+      if ((next.rev || 0) !== current && !ownRetry) { res.writeHead(409, { 'Content-Type': 'application/json' }); return res.end(JSON.stringify({ rev: current })); }
       next.rev = current + 1;
       fs.writeFileSync(STATE_FILE + '.tmp', JSON.stringify(next));
       fs.renameSync(STATE_FILE + '.tmp', STATE_FILE);

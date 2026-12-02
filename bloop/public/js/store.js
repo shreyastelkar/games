@@ -9,6 +9,7 @@ export const state = {
   seeded: false,
 };
 
+const SID = Math.random().toString(36).slice(2) + Date.now().toString(36); // identifies this window's writes
 let timer = null, loaded = false, saving = false, dirty = false, pendingSince = 0;
 // Never save until the saved state was actually read (a failed read must not overwrite it), and never
 // on top of a revision this session did not load (another window changed the desktop).
@@ -24,7 +25,7 @@ async function flush() {
   if (saving) { dirty = true; return; }
   saving = true; dirty = false; pendingSince = 0;
   try {
-    const snapshot = { ...state, apps: state.apps.filter((a) => !a.building).map(({ abort, ...a }) => a) };
+    const snapshot = { ...state, writer: SID, apps: state.apps.filter((a) => !a.building).map(({ abort, generating, ...a }) => a) };
     const res = await fetch('/api/state', { method: 'PUT', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(snapshot) });
     if (res.status === 409) {
       loaded = false; // stale session: stop writing for good
